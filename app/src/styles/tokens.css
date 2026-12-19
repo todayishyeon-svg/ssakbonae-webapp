@@ -1,0 +1,66 @@
+/* 싹보내 디자인 토큰 — PRD 4-4 + 디자인 시안(Design 캔버스) 기준.
+   색·크기를 바꿀 때는 이 파일만 고친다. */
+@font-face { font-family: "Pretendard"; font-weight: 400; font-display: swap; src: url("/fonts/Pretendard-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Pretendard"; font-weight: 600; font-display: swap; src: url("/fonts/Pretendard-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Pretendard"; font-weight: 700; font-display: swap; src: url("/fonts/Pretendard-Bold.woff2") format("woff2"); }
+@font-face { font-family: "Pretendard"; font-weight: 800; font-display: swap; src: url("/fonts/Pretendard-ExtraBold.woff2") format("woff2"); }
+
+:root {
+  /* 브랜드 */
+  --color-primary: #15803D;        /* 초록: 선택 탭 밑줄, 포커스, 진행 */
+  --color-primary-dark: #166534;
+  --color-leaf: #22B455;
+  --color-primary-light: #E8F7EE;
+  --color-navy: #1E293B;           /* 제목, 헤더, 선택 칩 */
+  --color-navy-line: #1E3A8A;      /* 링크, 포커스 테두리 */
+  --color-accent: #E82127;         /* 기본 택배사 배지 */
+  --color-danger: #C62828;         /* 삭제, 미입금 */
+
+  /* 행동 버튼 (시안: 검정 주 버튼) */
+  --color-action: #000000;
+  --color-action-hover: #262626;
+  --color-action-press: #333333;
+
+  /* 상태 */
+  --color-ship: #0093BA;           /* 발송완료 */
+  --color-paid: #2F9B30;           /* 입금 */
+  --color-wait-bg: #FEF3C7;        /* 미발송 */
+  --color-wait-line: #D97706;
+  --color-wait-text: #78350F;
+
+  /* 글자 · 배경 */
+  --color-text: #1E293B;
+  --color-text-sub: #475569;
+  --color-bg: #F7F6F1;
+  --color-surface: #FFFFFF;
+  --color-border: #CBD5E1;
+  --color-hair: #E3E0D5;
+  --color-paper: #EFEDE6;
+
+  --font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+  --fs-body: 18px;
+  --fs-label: 16px;
+  --fs-title: 24px;
+  --fs-number: 32px;
+  --fs-money: 28px;
+
+  --radius: 12px;
+  --touch-min: 56px;
+  --space: 8px;
+
+  /* 레이아웃 */
+  --tabbar-h: 84px;
+  --header-h: 64px;
+  --rail-w: 96px;
+  --sidebar-w: 240px;
+  --topbar-h: 76px;
+  --drawer-w: 460px;
+}
+
+/* 태블릿 · PC: 본문 19px, 숫자 더 크게 (PRD 4-4) */
+@media (min-width: 768px) {
+  :root { --fs-body: 19px; --fs-money: 30px; }
+}
+@media (min-width: 1280px) {
+  :root { --fs-number: 40px; --fs-money: 34px; }
+}
