@@ -4,8 +4,8 @@ import Icon from '../../components/Icon.jsx';
 import { Checkbox, PayToggle, Select, ShipToggle, EmptyState, NoMatch } from '../../components/ui.jsx';
 import { useData } from '../../data/DataContext.jsx';
 import { useFeedback } from '../../components/Feedback.jsx';
-import { useOrderActions } from './orderActions.js';
-import { DATE_CHIPS, STATUS_TABS } from './useOrderList.js';
+import { useOrderActions } from '../../features/orders/orderActions.js';
+import { DATE_CHIPS, STATUS_TABS } from '../../features/orders/useOrderList.js';
 import { digits, kDate, shortDate, won } from '../../lib/format.js';
 import { isShipped, orderSummary, payerOf, receiverAddress, sourceLabel } from '../../lib/orders.js';
 import { phoneFmt } from '../../lib/phone.js';
@@ -53,7 +53,6 @@ export function StatusTabs({ ol }) {
 
 export function OrdersEmpty() {
   const navigate = useNavigate();
-  const { actions } = useData();
   return (
     <EmptyState sub="주문을 직접 등록하거나 카페24에서 가져와 보세요.">
       <button type="button" className="btn btn-primary btn-block" onClick={() => navigate('/orders/new')}>
@@ -63,9 +62,6 @@ export function OrdersEmpty() {
       <button type="button" className="btn btn-sub btn-block" onClick={() => navigate('/import')}>
         <Icon name="upload" size={22} />
         카페24 가져오기
-      </button>
-      <button type="button" className="link" onClick={actions.fillSample}>
-        시안용 샘플 넣기
       </button>
     </EmptyState>
   );

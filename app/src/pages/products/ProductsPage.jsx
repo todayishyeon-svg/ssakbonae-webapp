@@ -3,7 +3,7 @@ import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
 import { EmptyState } from '../../components/ui.jsx';
 import { useData } from '../../data/DataContext.jsx';
-import { useBreakpoint } from '../../hooks/useBreakpoint.js';
+import { useBreakpoint } from '../../lib/useBreakpoint.js';
 import { won } from '../../lib/format.js';
 
 export default function ProductsPage() {

@@ -4,7 +4,7 @@ import Page from '../components/Page.jsx';
 import Icon from '../components/Icon.jsx';
 import { EmptyState } from '../components/ui.jsx';
 import { useData, gradeClass } from '../data/DataContext.jsx';
-import { useBreakpoint } from '../hooks/useBreakpoint.js';
+import { useBreakpoint } from '../lib/useBreakpoint.js';
 import { dateRange, kDate, shortDate, todayStr, won } from '../lib/format.js';
 import { ordersInPeriod, summarize, topCustomers } from '../lib/stats.js';
 import { isShipped, orderSummary, sortOrders } from '../lib/orders.js';

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useMatches, useNavigate, useLocation } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
-import { useBreakpoint } from '../hooks/useBreakpoint.js';
+import { useBreakpoint } from '../lib/useBreakpoint.js';
 import { useData } from '../data/DataContext.jsx';
-import { useAuth } from '../auth/AuthContext.jsx';
+import { useAuth } from '../features/auth/AuthContext.jsx';
 import { kDate, todayStr } from '../lib/format.js';
 
 function useRouteHandle() {

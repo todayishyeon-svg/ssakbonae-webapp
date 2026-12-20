@@ -1,21 +1,18 @@
-import * as local from './localAdapter.js';
-import * as remote from './firestoreAdapter.js';
-
-// VITE_STORAGE=local|firestore 하나로 어느 쪽을 쓸지 고른다 (PRD 6-3)
-const impl = import.meta.env.VITE_STORAGE === 'firestore' ? remote : local;
+// 화면은 이 repo만 불러 데이터를 읽고 쓴다. 실제 저장소는 Firestore 하나다 (CLAUDE.md).
+import * as store from './firestoreAdapter.js';
 
 /** collection: 'customers' | 'products' | 'orders' | 'grades' | 'couriers' | 'settings' */
 export const repo = {
-  list: (col, query) => impl.list(col, query),
-  get: (col, id) => impl.get(col, id),
-  add: (col, data) => impl.add(col, data),
-  update: (col, id, patch) => impl.update(col, id, patch),
-  remove: (col, id) => impl.remove(col, id),
-  subscribe: (col, query, cb) => impl.subscribe(col, query, cb), // 해제 함수 반환
+  list: (col, query) => store.list(col, query),
+  get: (col, id) => store.get(col, id),
+  add: (col, data) => store.add(col, data),
+  update: (col, id, patch) => store.update(col, id, patch),
+  remove: (col, id) => store.remove(col, id),
+  subscribe: (col, query, cb) => store.subscribe(col, query, cb), // 해제 함수 반환
   /** ops: [{type:'add'|'update'|'remove'|'replace', col, id?, data?, patch?, rows?}] */
-  batch: (ops) => impl.batch(ops),
-  isInitialized: () => impl.isInitialized(),
-  markInitialized: () => impl.markInitialized(),
+  batch: (ops) => store.batch(ops),
+  isInitialized: () => store.isInitialized(),
+  markInitialized: () => store.markInitialized(),
 };
 
 export const COLLECTIONS = ['orders', 'customers', 'products', 'grades', 'couriers', 'settings'];

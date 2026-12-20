@@ -1,10 +1,13 @@
+/* Pretendard 글꼴 (CDN) */
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css");
+
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
 body {
   background: var(--color-bg);
   font-family: var(--font-family);
   color: var(--color-text);
-  font-size: var(--fs-body);
+  font-size: var(--fs-body); /* 18px (태블릿·PC 19px) */
   line-height: 1.5;
   letter-spacing: -0.01em;
   -webkit-font-smoothing: antialiased;
@@ -35,3 +38,8 @@ img { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Firebase 설정값이 없을 때 안내 화면 (app/App.jsx) */
+.config-missing { max-width: 640px; margin: 0 auto; padding: var(--space-4) var(--space-3); display: grid; gap: var(--space-2); }
+.config-missing-list { display: grid; gap: var(--space); }
+.config-missing-list code { font-size: var(--fs-label); background: var(--color-surface); border: 2px solid var(--color-border); border-radius: var(--radius); padding: var(--space) var(--space-2); display: inline-block; }

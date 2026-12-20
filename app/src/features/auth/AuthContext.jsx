@@ -1,8 +1,8 @@
 import { createContext, useContext, useState } from 'react';
-import { ensureInitialized } from '../data/DataContext.jsx';
 
-// 디자인 단계 로그인: 브라우저에 로그인 표시만 남긴다.
-// Firebase 단계에서 Google 로그인(모바일 redirect, PC popup)으로 바꾼다 (PRD 6-1).
+// 임시 로그인: 로그인 표시(업무 데이터 아님)만 브라우저에 남긴다.
+// 다음 단계에서 Google 로그인(모바일 redirect, PC popup)으로 바꾸고,
+// 첫 로그인 때 ensureInitialized()로 기본 등급·택배사를 만든다 (PRD 7-3).
 const KEY = 'ssakbonae:v1:session';
 const Ctx = createContext(null);
 
@@ -18,8 +18,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(readSession);
 
   const login = async () => {
-    await ensureInitialized();
-    const u = { uid: 'local', name: '김햇살', email: '' };
+    const u = { uid: 'local', name: '시험 사용자', email: '' };
     localStorage.setItem(KEY, JSON.stringify(u));
     setUser(u);
   };

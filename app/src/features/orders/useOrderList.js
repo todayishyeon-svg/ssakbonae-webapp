@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useData } from '../../data/DataContext.jsx';
-import { useDebounced } from '../../hooks/useBreakpoint.js';
+import { useDebounced } from '../../lib/useBreakpoint.js';
 import { dateRange, inRange } from '../../lib/format.js';
 import { isShipped, matchOrder, sortOrders } from '../../lib/orders.js';
 

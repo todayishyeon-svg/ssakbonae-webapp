@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth } from '../../features/auth/AuthContext.jsx';
 import { useData } from '../../data/DataContext.jsx';
 
 const MENU = [

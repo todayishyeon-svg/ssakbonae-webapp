@@ -1,17 +1,21 @@
-// 배포 단계 저장소: Cloud Firestore (users/{uid}/...). PRD 8-1의 7주차 작업.
-// localAdapter.js와 같은 함수(list, get, add, update, remove, subscribe, batch)를 구현하면
-// VITE_STORAGE=firestore 로 바꾸는 것만으로 화면 코드는 그대로 쓴다.
+// Firestore 저장소 (users/{uid}/...). 다음 단계(Google 로그인 + Firestore 연결)에서 채운다.
+// 그 전까지는 읽으면 빈 목록, 저장하면 한국어 오류를 돌려줘서 화면이 멈추지 않게 한다.
 
-const notYet = () => {
-  throw new Error('Firestore 저장소는 아직 연결하지 않았어요. .env의 VITE_STORAGE=local 로 실행해 주세요.');
+const NOT_CONNECTED = '아직 저장소(Firestore)를 연결하지 않아서 저장할 수 없어요. 다음 단계에서 연결해요.';
+const notYet = async () => {
+  throw new Error(NOT_CONNECTED);
 };
 
-export const list = notYet;
-export const get = notYet;
+export const list = async () => [];
+export const get = async () => null;
 export const add = notYet;
 export const update = notYet;
 export const remove = notYet;
-export const subscribe = notYet;
 export const batch = notYet;
-export const isInitialized = notYet;
-export const markInitialized = notYet;
+/** 해제 함수를 돌려준다 */
+export function subscribe(col, query, cb) {
+  cb([]);
+  return () => {};
+}
+export const isInitialized = () => false;
+export const markInitialized = () => {};

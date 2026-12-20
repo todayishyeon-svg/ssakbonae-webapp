@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Icon, { GoogleG } from '../components/Icon.jsx';
-import { useAuth, isInAppBrowser } from '../auth/AuthContext.jsx';
-import { useBreakpoint } from '../hooks/useBreakpoint.js';
+import { useAuth, isInAppBrowser } from '../features/auth/AuthContext.jsx';
+import { useBreakpoint } from '../lib/useBreakpoint.js';
 
 function GoogleButton() {
   const { login } = useAuth();

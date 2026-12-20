@@ -91,13 +91,6 @@ export default function Settings() {
     writeFile(wb, `싹보내_전체데이터_${compactDate()}.xlsx`);
   };
 
-  const clearAll = async () => {
-    const ok = await confirm({ title: '주문·고객·상품을 모두 지울까요?', body: '지운 데이터는 되살릴 수 없어요. 먼저 [전체 데이터를 엑셀로 받기]로 보관해 두세요.', ok: '모두 지우기', danger: true });
-    if (!ok) return;
-    await actions.clearAll();
-    showToast('모두 지웠어요');
-  };
-
   return (
     <Page title="설정" back="/more" backMobileOnly narrow footer={
       <button type="button" className="btn btn-primary btn-lg btn-block" onClick={save}>
@@ -184,17 +177,6 @@ export default function Settings() {
           <Icon name="sheet" size={22} />
           전체 데이터를 엑셀로 받기
         </button>
-        <div className="row-btns">
-          <button type="button" className="btn btn-quiet" onClick={async () => { await actions.fillSample(); showToast('샘플을 넣었어요'); }}>
-            <Icon name="box" size={22} />
-            샘플 넣기
-          </button>
-          <button type="button" className="btn btn-dline" onClick={clearAll}>
-            <Icon name="trash" size={22} />
-            모두 지우기
-          </button>
-        </div>
-        <p className="hint">시안 검토용이에요. 모두 지우면 목록의 빈 화면을 볼 수 있어요.</p>
       </section>
     </Page>
   );

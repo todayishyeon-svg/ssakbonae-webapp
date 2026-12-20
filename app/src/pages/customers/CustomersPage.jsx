@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
 import { NoMatch, SearchBar } from '../../components/ui.jsx';
-import { useBreakpoint, useDebounced } from '../../hooks/useBreakpoint.js';
+import { useBreakpoint, useDebounced } from '../../lib/useBreakpoint.js';
 import { useData, gradeClass } from '../../data/DataContext.jsx';
 import { BackupBanner, CustomerCard, CustomerDetail, CustomerMissing, CustomersEmpty, gradeName } from './CustomerParts.jsx';
 import { digits, kDate, won } from '../../lib/format.js';

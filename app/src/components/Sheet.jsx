@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon.jsx';
-import { useBreakpoint } from '../hooks/useBreakpoint.js';
+import { useBreakpoint } from '../lib/useBreakpoint.js';
 
 /** 모바일은 아래에서 올라오는 시트, 태블릿·PC는 가운데 창 */
 export default function Sheet({ title, onClose, children, footer }) {

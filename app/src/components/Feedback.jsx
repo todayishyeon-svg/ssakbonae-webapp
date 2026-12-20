@@ -20,6 +20,16 @@ export function FeedbackProvider({ children }) {
 
   const saved = useCallback((msg = '저장했어요') => showToast(msg, { ok: true }), [showToast]);
 
+  // 저장소 요청이 실패해 아무도 잡지 않은 오류는 그 내용(한국어)을 토스트로 알려 준다.
+  useEffect(() => {
+    const onReject = (e) => {
+      const msg = e.reason?.message;
+      if (msg && /[가-힣]/.test(msg)) showToast(msg);
+    };
+    window.addEventListener('unhandledrejection', onReject);
+    return () => window.removeEventListener('unhandledrejection', onReject);
+  }, [showToast]);
+
   /** await confirm({ title, body, ok, danger }) → true / false */
   const confirm = useCallback((opts) => new Promise((resolve) => setDialog({ ...opts, resolve })), []);
 

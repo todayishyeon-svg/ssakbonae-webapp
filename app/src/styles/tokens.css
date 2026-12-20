@@ -1,10 +1,6 @@
-/* 싹보내 디자인 토큰 — PRD 4-4 + 디자인 시안(Design 캔버스) 기준.
-   색·크기를 바꿀 때는 이 파일만 고친다. */
-@font-face { font-family: "Pretendard"; font-weight: 400; font-display: swap; src: url("/fonts/Pretendard-Regular.woff2") format("woff2"); }
-@font-face { font-family: "Pretendard"; font-weight: 600; font-display: swap; src: url("/fonts/Pretendard-SemiBold.woff2") format("woff2"); }
-@font-face { font-family: "Pretendard"; font-weight: 700; font-display: swap; src: url("/fonts/Pretendard-Bold.woff2") format("woff2"); }
-@font-face { font-family: "Pretendard"; font-weight: 800; font-display: swap; src: url("/fonts/Pretendard-ExtraBold.woff2") format("woff2"); }
-
+/* 싹보내 디자인 토큰 — PRD 4-4를 그대로 옮기고, 넘겨받은 디자인 시안에만 있는 값을 더했다.
+   PRD와 다른 값: --color-accent(시안의 기본 택배사 빨강). 주 버튼 검정은 --color-action.
+   색·크기를 바꿀 때는 이 파일만 고친다. 글꼴(Pretendard)은 global.css에서 CDN으로 불러온다. */
 :root {
   /* 브랜드 */
   --color-primary: #15803D;        /* 초록: 선택 탭 밑줄, 포커스, 진행 */
@@ -46,7 +42,10 @@
 
   --radius: 12px;
   --touch-min: 56px;
-  --space: 8px;
+  --space: 8px;                     /* 8px 단위 (8/16/24/32) */
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
 
   /* 레이아웃 */
   --tabbar-h: 84px;

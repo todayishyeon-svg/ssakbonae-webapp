@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import Icon from './Icon.jsx';
-import { useBreakpoint } from '../hooks/useBreakpoint.js';
+import { useBreakpoint } from '../lib/useBreakpoint.js';
 import { useData } from '../data/DataContext.jsx';
 
 /** 이전 화면이 앱 안에 있으면 뒤로, 아니면 상위 목록으로 */

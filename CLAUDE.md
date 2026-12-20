@@ -24,30 +24,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태 (2026-12-20)
 
-`app/`에 시안을 옮긴 React 앱이 있다. 16개 화면을 모두 구현했지만, 아래 두 가지는 아직 규칙을 지키지 않는다. Firebase 전환 단계에서 고친다.
+`app/`에 시안을 옮긴 React 앱이 있다. 16개 화면은 모두 있지만 저장소가 아직 비어 있다.
 
-- **업무 데이터가 localStorage에 있다.** `app/src/data/localAdapter.js`가 키 `ssakbonae:v1:{col}`로 저장한다. `app/src/data/firestoreAdapter.js`는 빈 껍데기이고, `VITE_STORAGE`로 둘 중 하나를 고른다. 바꿀 때는 `localAdapter`와 샘플 데이터 넣기(`sampleData.js`, 설정의 "샘플 넣기")를 없앤다.
-- **로그인이 흉내만 낸다.** `app/src/auth/AuthContext.jsx`가 localStorage 세션을 쓴다.
-
-이미 지키는 것:
-- `app/src/firebase.js`가 `.env`의 `VITE_FIREBASE_*`로 초기화하고 `app`, `auth`, `db`, `analytics`를 내보낸다.
-- 화면은 `DataContext.jsx` → `repository.js`만 거쳐 데이터에 접근한다.
-
-아직 없는 것:
-- `app/src/lib/firebaseErrors.js`
-- `firestore.rules`, `firestore.indexes.json`, `firebase.json`
-- PWA 설정
+- **저장소:** localAdapter는 없앴다. `app/src/data/repository.js`는 `firestoreAdapter.js` 하나만 부른다. 이 어댑터는 아직 껍데기라서 읽으면 빈 목록을 주고, 저장하면 한국어 오류를 낸다(`components/Feedback.jsx`가 처리 안 된 오류를 토스트로 보여 준다). 다음 단계에서 `users/{uid}/…` 읽기·쓰기를 채운다.
+- **로그인:** 아직 흉내만 낸다(`features/auth/AuthContext.jsx`, 로그인 표시만 localStorage에 둔다). 다음 단계에서 Google 로그인으로 바꾸고, 첫 로그인 때 `ensureInitialized()`(`data/DataContext.jsx`)로 `data/defaults.js`의 기본 설정·등급 2개·택배사 5곳을 만든다.
+- **Firebase:** `app/src/firebase.js`가 `.env`의 `VITE_FIREBASE_*` 6개로 초기화하고 `app`, `auth`, `googleProvider`, `db`(persistentLocalCache + 여러 탭)를 내보낸다. 값이 비면 `firebaseConfigError`를 내보내고, `app/App.jsx`가 안내 화면을 보여 준다.
+- **설치만 하고 아직 안 쓰는 패키지:** `dayjs`(날짜는 아직 `lib/format.js`가 직접 계산), `react-daum-postcode`(주소 검색은 아직 `components/AddressSearch.jsx`가 스크립트를 직접 불러옴).
+- **아직 없는 것:** `app/src/lib/firebaseErrors.js`, `firestore.rules`, `firestore.indexes.json`, `firebase.json`, PWA 설정.
 
 ## 명령어 (`app/`에서 실행)
 
 - `npm install`: `xlsx`는 npm이 아니라 SheetJS CDN tarball에서 받는다.
-- `npm run dev`: Vite 개발 서버, 5173 포트. `host: true`라서 같은 와이파이의 휴대폰으로도 열린다. `.env`를 바꾸면 서버를 다시 켜야 한다.
+- `npm run dev`: Vite 개발 서버, 5173 포트. 설치·.env 만드는 법은 `README.md`. `host: true`라서 같은 와이파이의 휴대폰으로도 열린다. `.env`를 바꾸면 서버를 다시 켜야 한다.
 - `npm run build`, `npm run preview`
 - `npm test`: Vitest. 테스트 하나만 돌리려면 `npx vitest run -t "주문번호로 묶고"`. 테스트는 `src/lib/lib.test.js`에 있다(카페24 파싱, 송장 CSV, 연락처, 날짜, 집계, 문자, 배송조회).
 
 ## 앱 구조 (`app/src`)
 
-- `routes.jsx`: `createBrowserRouter`를 쓴다. 라우트 `handle` 값:
+- 폴더: `app/`(App, routes), `pages/`(화면), `components/`(공통 부품), `layouts/`, `features/`(화면 밖 기능: `auth/`, `orders/`의 목록 필터·동작 훅), `data/`(저장소), `lib/`(순수 함수, `useBreakpoint`), `styles/`.
+- `app/routes.jsx`: `createBrowserRouter`를 쓴다. 라우트 `handle` 값:
   - `tab`: 모바일 하단 탭
   - `nav`: 태블릿·PC 메뉴
   - `form`: 모바일 탭바를 숨긴다
@@ -60,7 +55,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - 상태 변경 함수는 5초 되돌리기 토스트용 `undo` 함수를 돌려준다.
 - `components/Feedback.jsx`: `showToast(msg, {undo})`, `saved()`, `await confirm({...})`.
 - 스타일:
-  - `styles/tokens.css`: 토큰과 Pretendard 글꼴(`public/fonts`)
+  - `styles/tokens.css`: PRD 4-4 토큰 + 시안 전용 값. 주 버튼 검정은 `--color-action`, `--color-accent`만 시안 값.
+  - `styles/global.css`: Pretendard 글꼴(CDN), 본문 18px
   - `styles/components.css`: `.btn`, `.tg`, `.ocard`, `.slip`, `.fsec` 등 시안과 같은 이름의 클래스
   - `styles/layouts.css`
 - 주문 목록 필터는 주소창 쿼리(`q`, `period`, `tab`, `from`, `to`, `sort`, `dir`)에 둔다.

@@ -5,7 +5,7 @@ import Icon from '../../components/Icon.jsx';
 import { Section } from '../../components/ui.jsx';
 import { useData } from '../../data/DataContext.jsx';
 import { useFeedback } from '../../components/Feedback.jsx';
-import { useBreakpoint } from '../../hooks/useBreakpoint.js';
+import { useBreakpoint } from '../../lib/useBreakpoint.js';
 import { readSheetRows } from '../../lib/spreadsheet.js';
 import { classifyCustomerRows, CUSTOMER_TEMPLATE_HEADERS } from '../../lib/customerImport.js';
 import { downloadCsv } from '../../lib/csv.js';

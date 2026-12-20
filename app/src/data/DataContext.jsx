@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { repo, SETTINGS_ID } from './repository.js';
-import { DEFAULT_SETTINGS, DEFAULT_GRADES, defaultCouriers, buildSample } from './sampleData.js';
+import { DEFAULT_SETTINGS, DEFAULT_GRADES, defaultCouriers } from './defaults.js';
 import { customerStats } from '../lib/stats.js';
 import { digits, todayStr } from '../lib/format.js';
 import { calcTotal, makeSearchText } from '../lib/orders.js';
@@ -208,24 +208,6 @@ export function DataProvider({ children }) {
       },
 
       /* ---- 데이터 ---- */
-      async fillSample() {
-        const s = buildSample();
-        await repo.batch([
-          { type: 'replace', col: 'grades', rows: s.grades },
-          { type: 'replace', col: 'products', rows: s.products },
-          { type: 'replace', col: 'couriers', rows: s.couriers },
-          { type: 'replace', col: 'customers', rows: s.customers },
-          { type: 'replace', col: 'orders', rows: s.orders },
-          { type: 'replace', col: 'settings', rows: [{ ...settings, defaultCourierId: 'cr-cj', lastBackup: '' }] },
-        ]);
-      },
-      async clearAll() {
-        await repo.batch([
-          { type: 'replace', col: 'orders', rows: [] },
-          { type: 'replace', col: 'customers', rows: [] },
-          { type: 'replace', col: 'products', rows: [] },
-        ]);
-      },
     };
 
     return { orders, customers, products, grades, couriers, settings, stats, courierById, defaultCourier, actions };
