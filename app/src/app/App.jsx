@@ -3,6 +3,7 @@ import { firebaseConfigError } from '../firebase.js';
 import { AuthProvider } from '../features/auth/AuthContext.jsx';
 import { DataProvider } from '../data/DataContext.jsx';
 import { FeedbackProvider } from '../components/Feedback.jsx';
+import { ToastProvider } from '../components/Toast.jsx';
 import { router } from './routes.jsx';
 
 /** Firebase 설정값이 없을 때 보이는 안내 화면 */
@@ -29,9 +30,11 @@ export default function App() {
   return (
     <AuthProvider>
       <DataProvider>
-        <FeedbackProvider>
-          <RouterProvider router={router} />
-        </FeedbackProvider>
+        <ToastProvider>
+          <FeedbackProvider>
+            <RouterProvider router={router} />
+          </FeedbackProvider>
+        </ToastProvider>
       </DataProvider>
     </AuthProvider>
   );

@@ -1,3 +1,4 @@
+// S03 주문 목록 · S05 주문 상세 (/orders, /orders/:id)
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
@@ -80,14 +81,14 @@ function MobileOrders() {
   const act = useOrderActions();
   return (
     <>
-      <Page title="주문" fab={s.count ? null : { to: '/orders/new', label: '주문' }}>
+      <Page title="주문">
         <SearchBar value={ol.q} onChange={ol.setQ} placeholder="이름, 연락처, 입금자명으로 찾기" label="주문 검색" />
         <div className="row-btns">
-          <button type="button" className="btn btn-quiet" onClick={() => navigate('/import')}>
+          <button type="button" className="btn btn-quiet" onClick={() => navigate('/orders/import-cafe24')}>
             <Icon name="upload" size={22} />
             카페24 가져오기
           </button>
-          <button type="button" className="btn btn-quiet" onClick={() => navigate('/tracking')}>
+          <button type="button" className="btn btn-quiet" onClick={() => navigate('/orders/tracking-input')}>
             <Icon name="truck" size={22} />
             운송장 입력
           </button>
@@ -168,11 +169,11 @@ function TabletOrders({ id }) {
       <div className="w-titlebar">
         <h1 className="t-title">주문</h1>
         <div className="acts">
-          <button type="button" className="btn btn-quiet" onClick={() => navigate('/import')}>
+          <button type="button" className="btn btn-quiet" onClick={() => navigate('/orders/import-cafe24')}>
             <Icon name="upload" size={22} />
             카페24 가져오기
           </button>
-          <button type="button" className="btn btn-quiet" onClick={() => navigate('/tracking')}>
+          <button type="button" className="btn btn-quiet" onClick={() => navigate('/orders/tracking-input')}>
             <Icon name="truck" size={22} />
             운송장 입력
           </button>
@@ -212,7 +213,7 @@ function TabletOrders({ id }) {
             <OrderMissing />
           ) : (
             <div className="empty" style={{ height: '100%', justifyContent: 'center' }}>
-              <Icon name="back" size={40} style={{ color: '#94A3B8' }} />
+              <Icon name="back" size={40} style={{ color: 'var(--color-slate-400)' }} />
               <p className="empty-t">왼쪽에서 주문을 골라 주세요</p>
               <p className="empty-s">주문을 누르면 여기에 자세히 보여 드려요.</p>
             </div>
@@ -253,18 +254,18 @@ function DesktopOrders({ id }) {
           title="주문"
           actions={
             <>
-              <button type="button" className="btn btn-quiet" onClick={() => navigate('/import')}>
+              <button type="button" className="btn btn-quiet" onClick={() => navigate('/orders/import-cafe24')}>
                 <Icon name="upload" size={22} />
                 카페24 가져오기
               </button>
-              <button type="button" className="btn btn-quiet" onClick={() => navigate('/tracking')}>
+              <button type="button" className="btn btn-quiet" onClick={() => navigate('/orders/tracking-input')}>
                 <Icon name="truck" size={22} />
                 운송장 입력
               </button>
             </>
           }
         >
-          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
             <div style={{ width: 400 }}>
               <SearchBar value={ol.q} onChange={ol.setQ} placeholder="이름, 연락처, 입금자명으로 찾기" label="주문 검색" />
             </div>
@@ -315,7 +316,7 @@ function DesktopOrders({ id }) {
                       <td onClick={(e) => e.stopPropagation()}>
                         <div className="cell-2" style={{ gap: 4 }}>
                           <PayToggle on={x.paid} sm onClick={() => act.togglePay(x)} />
-                          {payerOf(x) !== x.buyerName && <span className="s" style={{ color: '#9F1D1D', fontWeight: 700 }}>입금자 {payerOf(x)}</span>}
+                          {payerOf(x) !== x.buyerName && <span className="s" style={{ color: 'var(--color-red-800)', fontWeight: 700 }}>입금자 {payerOf(x)}</span>}
                         </div>
                       </td>
                       <td onClick={(e) => e.stopPropagation()}>

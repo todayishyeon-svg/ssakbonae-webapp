@@ -19,17 +19,32 @@ const TABS = [
   { to: '/more', icon: 'more', label: '더보기', key: 'more' },
 ];
 
-/** 구간에 맞는 레이아웃을 고른다 */
-export default function AppShell() {
+/** 화면 폭에 맞는 레이아웃을 고른다: 모바일 0~767 · 태블릿 768~1279 · PC 1280~ (PRD 5-1) */
+export default function AppLayout() {
   const bp = useBreakpoint();
   if (bp === 'desktop') return <DesktopLayout />;
   if (bp === 'tablet') return <TabletLayout />;
   return <MobileLayout />;
 }
 
-/* ---------- 모바일: 아래 탭 5개 ---------- */
+/** 오른쪽 아래 떠 있는 큰 버튼 */
+function Fab({ to, label }) {
+  const navigate = useNavigate();
+  return (
+    <button type="button" className="fab" onClick={() => navigate(to)}>
+      <Icon name="plus" size={26} stroke={2.6} />
+      {label}
+    </button>
+  );
+}
+
+const ORDER_FAB = { to: '/orders/new', label: '주문' };
+
+/* ---------- 모바일: 아래 탭 5개 + 떠 있는 "+ 주문" 버튼 ---------- */
 function MobileLayout() {
   const h = useRouteHandle();
+  // 라우트 handle.fab: 없으면 "+ 주문", 객체면 그 버튼(고객·상품), false면 숨김
+  const fab = h.form || h.fab === false ? null : h.fab || ORDER_FAB;
   return (
     <div className={`m-shell ${h.form ? 'form-mode' : ''}`}>
       <main className="m-main">
@@ -45,6 +60,7 @@ function MobileLayout() {
           ))}
         </nav>
       )}
+      {fab && <Fab {...fab} />}
     </div>
   );
 }
@@ -53,7 +69,7 @@ function MobileLayout() {
 const RAIL = [
   { to: '/', icon: 'home', label: '홈', key: 'home' },
   { to: '/orders', icon: 'orders', label: '주문', key: 'orders' },
-  { to: '/tracking', icon: 'truck', label: '운송장', key: 'tracking' },
+  { to: '/orders/tracking-input', icon: 'truck', label: '운송장', key: 'tracking' },
   { to: '/customers', icon: 'users', label: '고객', key: 'customers' },
   { to: '/products', icon: 'box', label: '상품', key: 'products' },
   { to: '/settings', icon: 'settings', label: '설정', key: 'settings' },
@@ -97,8 +113,8 @@ const SIDE = [
     group: '주문 관리',
     items: [
       { to: '/orders', icon: 'orders', label: '주문', key: 'orders' },
-      { to: '/import', icon: 'upload', label: '카페24 가져오기', key: 'import' },
-      { to: '/tracking', icon: 'truck', label: '운송장 입력', key: 'tracking' },
+      { to: '/orders/import-cafe24', icon: 'upload', label: '카페24 가져오기', key: 'import' },
+      { to: '/orders/tracking-input', icon: 'truck', label: '운송장 입력', key: 'tracking' },
     ],
   },
   {
@@ -111,7 +127,7 @@ const SIDE = [
   {
     group: '설정',
     items: [
-      { to: '/couriers', icon: 'truck', label: '택배사 관리', key: 'couriers' },
+      { to: '/settings/couriers', icon: 'truck', label: '택배사 관리', key: 'couriers' },
       { to: '/settings', icon: 'settings', label: '설정', key: 'settings' },
     ],
   },
@@ -144,7 +160,7 @@ function DesktopLayout() {
           </div>
         ))}
         <NavLink to="/me" className={() => `sd me ${nav === 'me' ? 'on' : ''}`}>
-          <span className="avatar" style={{ width: 40, height: 40, fontSize: 17 }}>
+          <span className="avatar" style={{ width: '2.5rem', height: '2.5rem', fontSize: 17 }}>
             {(user?.name || settings.owner?.name || '김').slice(0, 1)}
           </span>
           <span className="cell-2">
@@ -194,7 +210,7 @@ function TopBar() {
           </button>
         )}
       </div>
-      <p className="sub" style={{ marginLeft: 'auto', fontWeight: 700, display: 'flex', gap: 8, alignItems: 'center' }}>
+      <p className="sub" style={{ marginLeft: 'auto', fontWeight: 700, display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
         <Icon name="calendar" size={20} />
         {kDate(todayStr())}
       </p>

@@ -90,7 +90,7 @@ export function CustomerDetail({ c }) {
   return (
     <div className="stack">
       <section className="card pad stack" style={{ gap: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'wrap' }}>
           <h2 className="t-title">{c.name}</h2>
           <span className={`gb ${gradeClass(grades, c.gradeId)}`}>{gradeName(grades, c.gradeId)}</span>
         </div>
@@ -104,18 +104,18 @@ export function CustomerDetail({ c }) {
             문자
           </a>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(132px, 1fr))', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(8.25rem, 1fr))', gap: 8 }}>
           <div style={tile}>
             <p className="t-label" style={{ fontSize: 15 }}>누적 구매액</p>
-            <p className="num" style={{ fontSize: 20, fontWeight: 800 }}>{won(st.amount)}원</p>
+            <p className="num" style={{ fontSize: '1.25rem', fontWeight: 800 }}>{won(st.amount)}원</p>
           </div>
           <div style={tile}>
             <p className="t-label" style={{ fontSize: 15 }}>구매 횟수</p>
-            <p className="num" style={{ fontSize: 20, fontWeight: 800 }}>{st.count}번</p>
+            <p className="num" style={{ fontSize: '1.25rem', fontWeight: 800 }}>{st.count}번</p>
           </div>
           <div style={tile}>
             <p className="t-label" style={{ fontSize: 15 }}>최근 주문</p>
-            <p style={{ fontSize: 17, fontWeight: 800 }}>{st.last ? kDate(st.last) : '없음'}</p>
+            <p style={{ fontSize: '1.0625rem', fontWeight: 800 }}>{st.last ? kDate(st.last) : '없음'}</p>
           </div>
         </div>
         <dl className="kv">
@@ -127,8 +127,8 @@ export function CustomerDetail({ c }) {
           <dd>{c.registeredAt ? kDate(c.registeredAt) : '-'}</dd>
         </dl>
         <div className="memo-box">
-          <p className="t-label" style={{ fontSize: 15, color: '#92400E' }}>메모</p>
-          <p style={{ fontSize: 17, whiteSpace: 'pre-wrap' }}>{c.memo || '메모가 없어요.'}</p>
+          <p className="t-label" style={{ fontSize: '0.9375rem', color: 'var(--color-amber-800)' }}>메모</p>
+          <p style={{ fontSize: '1.0625rem', whiteSpace: 'pre-wrap' }}>{c.memo || '메모가 없어요.'}</p>
         </div>
         <button type="button" className="btn btn-primary btn-block" onClick={() => navigate(`/orders/new?customer=${c.id}`)}>
           <Icon name="plus" size={22} />
@@ -145,16 +145,16 @@ export function CustomerDetail({ c }) {
           <ul className="card list-card">
             {history.map((o) => (
               <li key={o.id}>
-                <button type="button" className="row-link" style={{ minHeight: 72, gap: 10 }} onClick={() => navigate(`/orders/${o.id}`)}>
+                <button type="button" className="row-link" style={{ minHeight: '4.5rem', gap: 10 }} onClick={() => navigate(`/orders/${o.id}`)}>
                   <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <span className="sub small">{kDate(o.orderDate)}</span>
                     <b style={{ fontSize: 17 }}>{orderSummary(o)}</b>
-                    <span style={{ display: 'flex', gap: 6, marginTop: 2 }}>
+                    <span style={{ display: 'flex', gap: '0.375rem', marginTop: 2 }}>
                       <ShipBadge on={isShipped(o)} />
                       <PayBadge on={o.paid} />
                     </span>
                   </span>
-                  <span className="num" style={{ fontSize: 18, fontWeight: 800 }}>{won(o.totalAmount)}원</span>
+                  <span className="num" style={{ fontSize: '1.125rem', fontWeight: 800 }}>{won(o.totalAmount)}원</span>
                 </button>
               </li>
             ))}

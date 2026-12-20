@@ -1,3 +1,4 @@
+// S09 고객 목록 > 일괄 등록·백업 (/customers/bulk)
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
@@ -132,7 +133,7 @@ export default function CustomerBulk() {
                     <b style={{ fontSize: 18 }}>{r.name || '(이름 없음)'}</b>
                     <span className="sub small num">{r.line}번째 줄</span>
                   </p>
-                  <p className="num" style={{ fontSize: 16, color: '#334155' }}>{r.phone || '(연락처 없음)'}</p>
+                  <p className="num" style={{ fontSize: '1rem', color: 'var(--color-slate-700)' }}>{r.phone || '(연락처 없음)'}</p>
                   <p style={{ fontSize: 16 }}>
                     {r.state === 'ok' && (
                       <span className="st-ok">
@@ -197,7 +198,7 @@ export default function CustomerBulk() {
       </Section>
 
       <Section n="3" title="백업 받기">
-        <p style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 18, fontWeight: 700, flexWrap: 'wrap' }}>
+        <p style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', fontSize: '1.125rem', fontWeight: 700, flexWrap: 'wrap' }}>
           <Icon name="shield" size={22} />
           <span>마지막 백업: {backup.last ? kDate(backup.last) : '아직 없어요'}</span>
           {backup.last && <span className="sub small" style={{ fontWeight: 600 }}>({backup.days}일 전)</span>}

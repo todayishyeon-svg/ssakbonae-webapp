@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 
-// 모바일 0~767 / 태블릿 768~1279 / PC 1280~ (PRD 4-2)
-const TABLET = '(min-width: 768px)';
-const DESKTOP = '(min-width: 1280px)';
+// 모바일 0~767 / 태블릿 768~1279 / PC 1280~ (PRD 5-1)
+// em 단위: 브라우저 기본 글자(16px)일 때 768px·1280px과 같고, 글자를 크게 설정하면 그만큼 일찍 좁은 화면 배치로 바뀐다.
+const TABLET = '(min-width: 48em)';
+const DESKTOP = '(min-width: 80em)';
 
 function current() {
   if (typeof window === 'undefined') return 'mobile';

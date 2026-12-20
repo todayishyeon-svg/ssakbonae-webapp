@@ -1,3 +1,4 @@
+// S06 카페24 주문 가져오기 (/orders/import-cafe24)
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
@@ -164,9 +165,9 @@ export default function ImportWizard() {
       {step === 1 && (
         <div className="stack-sm" style={{ gap: 12 }}>
           <p style={{ fontSize: 18 }}>
-            자동으로 칸을 맞췄어요. <b style={{ color: '#92400E' }}>노란색 칸</b>만 골라 주세요.
+            자동으로 칸을 맞췄어요. <b style={{ color: 'var(--color-amber-800)' }}>노란색 칸</b>만 골라 주세요.
           </p>
-          <p className="sub small" style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 10, padding: '0 14px', fontWeight: 700 }}>
+          <p className="sub small" style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: '0.625rem', padding: '0 0.875rem', fontWeight: 700 }}>
             <span>카페24 칸</span>
             <span />
             <span>싹보내 칸</span>
@@ -215,7 +216,7 @@ export default function ImportWizard() {
             </div>
             <div className="b">
               <p className="t-label">이미 있는 주문</p>
-              <p className="v" style={{ color: '#64748B' }}>{parsed.dup}<small>건</small></p>
+              <p className="v" style={{ color: 'var(--color-slate-500)' }}>{parsed.dup}<small>건</small></p>
               <p className="sub small">건너뛰어요</p>
             </div>
           </div>
@@ -224,7 +225,7 @@ export default function ImportWizard() {
               <h3 className="t-sec">미리보기</h3>
               <ul className="card list-card">
                 {parsed.fresh.slice(0, 5).map((o) => (
-                  <li key={o.cafe24OrderNo} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '12px 16px' }}>
+                  <li key={o.cafe24OrderNo} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.625rem', padding: '0.75rem 1rem' }}>
                     <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                       <b>{o.buyerName} → {o.receiverName}</b>
                       <span className="sub small">{orderSummary(o)}</span>
@@ -232,7 +233,7 @@ export default function ImportWizard() {
                     <span className="num" style={{ fontWeight: 800, whiteSpace: 'nowrap' }}>{won(o.totalAmount)}원</span>
                   </li>
                 ))}
-                {parsed.fresh.length > 5 && <li className="sub small" style={{ padding: '12px 16px' }}>외 {parsed.fresh.length - 5}건</li>}
+                {parsed.fresh.length > 5 && <li className="sub small" style={{ padding: '0.75rem 1rem' }}>외 {parsed.fresh.length - 5}건</li>}
               </ul>
               <p className="hint">가져온 주문은 ‘입금 ✓’, ‘미발송’으로 들어가요.</p>
               <button type="button" className="btn btn-primary btn-lg btn-block" onClick={doImport} disabled={busy}>

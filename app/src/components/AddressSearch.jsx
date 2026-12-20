@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import Sheet from './Sheet.jsx';
+import Sheet from './BottomSheet.jsx';
 import Icon from './Icon.jsx';
 import { digits } from '../lib/format.js';
 

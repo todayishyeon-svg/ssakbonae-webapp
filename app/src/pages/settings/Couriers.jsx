@@ -1,3 +1,4 @@
+// S16 택배사 관리 (/settings/couriers)
 import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -31,7 +32,7 @@ export default function Couriers() {
       back="/more" backMobileOnly
       narrow
       actions={
-        <button type="button" className="btn btn-primary" onClick={() => navigate('/couriers/new')}>
+        <button type="button" className="btn btn-primary" onClick={() => navigate('/settings/couriers/new')}>
           <Icon name="plus" size={22} />
           택배사 등록
         </button>
@@ -44,7 +45,7 @@ export default function Couriers() {
           const hasTrk = (c.trackingUrl || '').includes(SLOT);
           return (
             <li key={c.id} className="card pad stack-sm">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <b style={{ fontSize: 20 }}>{c.name}</b>
                 {isDefault && (
                   <span className="bd bd-acc">
@@ -69,7 +70,7 @@ export default function Couriers() {
                     기본으로
                   </button>
                 )}
-                <button type="button" className="btn btn-quiet" onClick={() => navigate(`/couriers/${c.id}/edit`)}>
+                <button type="button" className="btn btn-quiet" onClick={() => navigate(`/settings/couriers/${c.id}/edit`)}>
                   <Icon name="edit" size={22} />
                   수정
                 </button>
@@ -82,7 +83,7 @@ export default function Couriers() {
           );
         })}
       </ul>
-      <button type="button" className="btn btn-primary btn-block" onClick={() => navigate('/couriers/new')}>
+      <button type="button" className="btn btn-primary btn-block" onClick={() => navigate('/settings/couriers/new')}>
         <Icon name="plus" size={22} />
         택배사 등록
       </button>

@@ -1,3 +1,4 @@
+// S09 고객 목록 · S10 고객 상세 (/customers, /customers/:id)
 import { useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
@@ -105,7 +106,7 @@ export default function CustomersPage() {
       );
     }
     return (
-      <Page title="고객" fab={{ to: '/customers/new', label: '고객' }}>
+      <Page title="고객">
         <BackupBanner />
         <button type="button" className="btn btn-quiet btn-block" onClick={() => navigate('/customers/bulk')}>
           <Icon name="sheet" size={22} />
@@ -142,7 +143,7 @@ export default function CustomersPage() {
               <CustomerMissing />
             ) : (
               <div className="empty" style={{ height: '100%', justifyContent: 'center' }}>
-                <Icon name="back" size={40} style={{ color: '#94A3B8' }} />
+                <Icon name="back" size={40} style={{ color: 'var(--color-slate-400)' }} />
                 <p className="empty-t">왼쪽에서 고객을 골라 주세요</p>
                 <p className="empty-s">고객을 누르면 여기에 자세히 보여 드려요.</p>
               </div>
@@ -159,7 +160,7 @@ export default function CustomersPage() {
       <div className="w-scroll scroll">
         <Page title="고객" actions={headerActions}>
           <BackupBanner />
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ width: 400 }}>
               <SearchBar value={cl.q} onChange={cl.setQ} placeholder="이름, 연락처, 주소로 찾기" label="고객 검색" />
             </div>

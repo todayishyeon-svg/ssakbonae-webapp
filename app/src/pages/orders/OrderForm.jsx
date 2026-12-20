@@ -1,8 +1,9 @@
+// S04 주문 등록·수정 (/orders/new, /orders/:id/edit)
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
-import Sheet from '../../components/Sheet.jsx';
+import Sheet from '../../components/BottomSheet.jsx';
 import { AddressFields } from '../../components/AddressSearch.jsx';
 import { PayToggle, Section, TextField, EmptyState } from '../../components/ui.jsx';
 import { useData, gradeClass } from '../../data/DataContext.jsx';
@@ -200,7 +201,7 @@ export default function OrderForm() {
             {suggestions.map((c) => (
               <button key={c.id} type="button" role="listitem" onClick={() => setF((x) => fromCustomer(c, x))}>
                 <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-                  <span style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 18, fontWeight: 800 }}>
+                  <span style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', fontSize: '1.125rem', fontWeight: 800 }}>
                     {c.name}
                     <span className={`gb ${gradeClass(grades, c.gradeId)}`}>{grades.find((g) => g.id === c.gradeId)?.name || '등급 없음'}</span>
                   </span>

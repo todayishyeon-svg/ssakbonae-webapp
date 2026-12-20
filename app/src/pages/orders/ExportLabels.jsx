@@ -1,3 +1,4 @@
+// S07 송장 파일 내보내기 (/orders/export-invoice)
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
@@ -110,7 +111,7 @@ export default function ExportLabels() {
           <TextField label="주소" value={farm.addr} onChange={(v) => setFarm((f) => ({ ...f, addr: v }))} />
         </section>
 
-        <p className="sub small" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <p className="sub small" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
           <Icon name="file" size={18} />
           <span style={{ overflowWrap: 'anywhere' }}>{fileBase}.csv</span>
         </p>

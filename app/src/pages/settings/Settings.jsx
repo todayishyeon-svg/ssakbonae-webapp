@@ -1,3 +1,4 @@
+// S13 설정 (/settings)
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
@@ -111,7 +112,7 @@ export default function Settings() {
       <section className="fsec" aria-label="택배사 · 글씨">
         <h2 className="t-sec">택배사 · 글씨</h2>
         <SelectField label="기본 택배사" value={courierId} onChange={setCourierId} options={couriers.filter((c) => c.active).map((c) => ({ value: c.id, label: c.name }))} />
-        <button type="button" className="btn btn-quiet btn-block" onClick={() => navigate('/couriers')}>
+        <button type="button" className="btn btn-quiet btn-block" onClick={() => navigate('/settings/couriers')}>
           <Icon name="truck" size={22} />
           택배사 관리
         </button>
@@ -132,10 +133,10 @@ export default function Settings() {
         <h2 className="t-sec">회원등급</h2>
         <ul className="stack-sm">
           {glist.map((g, i) => (
-            <li key={g.id} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <li key={g.id} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
               <input className="in" style={{ flex: 1, minWidth: 0 }} aria-label="등급 이름" value={g.name} onChange={(e) => setGlist((l) => l.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} />
               <span className="sub small num" style={{ whiteSpace: 'nowrap', minWidth: 52 }}>{countOf(g.id)}명</span>
-              <button type="button" className="btn btn-dline" style={{ padding: '0 14px' }} onClick={() => removeGrade(g)}>
+              <button type="button" className="btn btn-dline" style={{ padding: '0 0.875rem' }} onClick={() => removeGrade(g)}>
                 삭제
               </button>
             </li>

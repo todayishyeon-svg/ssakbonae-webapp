@@ -1,3 +1,4 @@
+// S01 로그인 (/login)
 import { useState } from 'react';
 import Icon, { GoogleG } from '../components/Icon.jsx';
 import { useAuth, isInAppBrowser } from '../features/auth/AuthContext.jsx';
@@ -40,15 +41,15 @@ export default function Login() {
     return (
       <main className="login-w">
         <section className="login-intro">
-          <div className="login-badge" style={{ width: 160, height: 160, background: '#fff' }}>
+          <div className="login-badge" style={{ width: '10rem', height: '10rem', background: 'var(--color-white)' }}>
             <img src="/icons/logo-symbol.png" alt="" style={{ width: 112 }} />
           </div>
-          <h1 style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1.3 }}>
+          <h1 style={{ fontSize: '2.5rem', fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1.3 }}>
             오늘 들어온 주문,
             <br />
             송장까지 한 번에 싹!
           </h1>
-          <ul className="stack" style={{ fontSize: 20, fontWeight: 700 }}>
+          <ul className="stack" style={{ fontSize: '1.25rem', fontWeight: 700 }}>
             <li>
               <span className="ic"><Icon name="orders" size={26} /></span>
               <span>전화·문자 주문을 한 곳에 모아요<br /><span className="sub" style={{ fontWeight: 600, fontSize: 17 }}>카페24 주문도 파일 하나로 가져와요</span></span>
@@ -63,13 +64,13 @@ export default function Login() {
             </li>
           </ul>
         </section>
-        <section style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '48px 72px', gap: 24, maxWidth: 620 }}>
+        <section style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '3rem 4.5rem', gap: '1.5rem', maxWidth: 620 }}>
           <img src="/icons/logo-wordmark.png" alt="싹보내" style={{ width: 168 }} />
-          <h2 style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-0.03em' }}>반가워요. 시작해 볼까요?</h2>
+          <h2 style={{ fontSize: '1.875rem', fontWeight: 800, letterSpacing: '-0.03em' }}>반가워요. 시작해 볼까요?</h2>
           <p className="sub" style={{ fontSize: 19 }}>농가를 위한 고객·주문·송장 관리</p>
           <InAppNotice />
           <GoogleButton />
-          <p className="sub" style={{ fontSize: 16, lineHeight: 1.55 }}>
+          <p className="sub" style={{ fontSize: '1rem', lineHeight: 1.55 }}>
             처음이면 자동으로 가입돼요.
             <br />
             내 정보는 나만 볼 수 있어요.
@@ -82,12 +83,12 @@ export default function Login() {
     <main className="login-m">
       <div className="login-hero">
         <div className="login-badge">
-          <img src="/icons/logo-symbol.png" alt="" style={{ width: 128, height: 'auto' }} />
+          <img src="/icons/logo-symbol.png" alt="" style={{ width: '8rem', height: 'auto' }} />
         </div>
         <h1 style={{ marginTop: 6 }}>
-          <img src="/icons/logo-wordmark.png" alt="싹보내" style={{ width: 176, display: 'block' }} />
+          <img src="/icons/logo-wordmark.png" alt="싹보내" style={{ width: '11rem', display: 'block' }} />
         </h1>
-        <p style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.45 }}>
+        <p style={{ fontSize: '1.375rem', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.45 }}>
           오늘 들어온 주문,
           <br />
           송장까지 한 번에 싹!
@@ -97,7 +98,7 @@ export default function Login() {
       <div className="stack" style={{ gap: 14 }}>
         <InAppNotice />
         <GoogleButton />
-        <p className="sub" style={{ fontSize: 16, textAlign: 'center', lineHeight: 1.55 }}>
+        <p className="sub" style={{ fontSize: '1rem', textAlign: 'center', lineHeight: 1.55 }}>
           처음이면 자동으로 가입돼요.
           <br />
           내 정보는 나만 볼 수 있어요.

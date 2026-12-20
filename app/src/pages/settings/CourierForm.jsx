@@ -1,3 +1,4 @@
+// S16 택배사 등록·수정 (/settings/couriers/new, /settings/couriers/:id/edit)
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
@@ -25,7 +26,7 @@ export default function CourierForm() {
     if (Object.keys(e).length) return scrollToFirstError();
     await actions.saveCourier({ name: f.name.trim(), homepageUrl: f.homepageUrl.trim(), trackingUrl: f.trackingUrl.trim() }, id);
     saved();
-    navigate('/couriers', { replace: true });
+    navigate('/settings/couriers', { replace: true });
   };
 
   const test = () => {
@@ -42,7 +43,7 @@ export default function CourierForm() {
 
   if (id && !editing) {
     return (
-      <Page title="택배사 수정" back="/couriers">
+      <Page title="택배사 수정" back="/settings/couriers">
         <EmptyState sub="택배사를 찾을 수 없어요." />
       </Page>
     );
@@ -51,7 +52,7 @@ export default function CourierForm() {
   return (
     <Page
       title={editing ? '택배사 수정' : '택배사 등록'}
-      back="/couriers"
+      back="/settings/couriers"
       narrow
       footer={
         <button type="button" className="btn btn-primary btn-block btn-lg" onClick={save}>

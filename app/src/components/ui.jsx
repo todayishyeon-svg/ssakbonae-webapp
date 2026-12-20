@@ -1,63 +1,17 @@
 import { useId } from 'react';
-import Icon, { EmptyArt } from './Icon.jsx';
+import Icon from './Icon.jsx';
+import { Field } from './TextField.jsx';
 import { smsHref, telHref } from '../lib/sms.js';
 import { won } from '../lib/format.js';
 
-export const EMPTY_MSG = '아직 기록한 데이터가 존재하지 않습니다.';
-
-/** 라벨은 항상 입력칸 위 (PRD 4-1). required면 '필수', optional이면 '선택' */
-export function Field({ label, required, optional, error, hint, htmlFor, children, extra }) {
-  return (
-    <div className="field">
-      <label className="lb" htmlFor={htmlFor}>
-        {label}
-        {required && <span className="req">필수</span>}
-        {optional && <span className="opt">선택</span>}
-        {extra}
-      </label>
-      {children}
-      {error && (
-        <p className="err" role="alert">
-          <Icon name="alert" size={18} />
-          {error}
-        </p>
-      )}
-      {hint && !error && <p className="hint">{hint}</p>}
-    </div>
-  );
-}
-
-export function TextField({ id: givenId, label, required, optional, error, hint, value, onChange, inputMode, type = 'text', placeholder, maxLength, autoComplete = 'off', suffix, ...rest }) {
-  const genId = useId();
-  const id = givenId || genId;
-  const input = (
-    <input
-      id={id}
-      className={`in ${error ? 'bad' : ''} ${inputMode === 'numeric' && suffix ? 'in-num' : ''}`}
-      type={type}
-      value={value}
-      inputMode={inputMode}
-      placeholder={placeholder}
-      maxLength={maxLength}
-      autoComplete={autoComplete}
-      aria-invalid={!!error}
-      onChange={(e) => onChange(e.target.value)}
-      {...rest}
-    />
-  );
-  return (
-    <Field label={label} required={required} optional={optional} error={error} hint={hint} htmlFor={id}>
-      {suffix ? (
-        <div className="suffix">
-          {input}
-          <span>{suffix}</span>
-        </div>
-      ) : (
-        input
-      )}
-    </Field>
-  );
-}
+// 공통 부품은 각자 파일에 있다. 예전 import 경로(./ui.jsx)도 그대로 쓸 수 있게 다시 내보낸다.
+export { default as TextField, Field } from './TextField.jsx';
+export { default as SearchBar } from './SearchBar.jsx';
+export { default as Toggle, ShipToggle, PayToggle } from './Toggle.jsx';
+export { default as StatusBadge, ShipBadge, PayBadge } from './StatusBadge.jsx';
+export { default as EmptyState, EMPTY_MSG } from './EmptyState.jsx';
+export { default as Button } from './Button.jsx';
+export { default as Spinner } from './Spinner.jsx';
 
 export function SelectField({ label, value, onChange, options, required, optional, error, hint }) {
   const id = useId();
@@ -83,25 +37,6 @@ export function Select({ id, value, onChange, options, bad, label }) {
   );
 }
 
-export function SearchBar({ value, onChange, placeholder, label = '검색', autoFocus }) {
-  const id = useId();
-  return (
-    <div className="search">
-      <label className="vh" htmlFor={id}>
-        {label}
-      </label>
-      <Icon name="search" size={22} className="s-ic" />
-      <input id={id} className="in" type="search" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" autoFocus={autoFocus} />
-      {value && (
-        <button type="button" className="s-x" onClick={() => onChange('')}>
-          <Icon name="x" size={18} />
-          지우기
-        </button>
-      )}
-    </div>
-  );
-}
-
 export function Checkbox({ checked, onChange, label }) {
   return (
     <label className="ck">
@@ -113,30 +48,6 @@ export function Checkbox({ checked, onChange, label }) {
   );
 }
 
-/* ---- 상태: 색 + 글자 함께 (PRD 4-1) ---- */
-export function ShipToggle({ on, onClick, big, wide, sm }) {
-  return (
-    <button type="button" className={`tg tg-ship ${on ? 'on' : ''} ${big ? 'big' : ''} ${wide ? 'wide' : ''} ${sm ? 'sm' : ''}`} aria-pressed={on} onClick={onClick}>
-      {on ? '발송완료 ✓' : '미발송'}
-      {!sm && <Icon name="refresh" size={16} className="sw" />}
-    </button>
-  );
-}
-export function PayToggle({ on, onClick, big, wide, sm }) {
-  return (
-    <button type="button" className={`tg tg-pay ${on ? 'on' : ''} ${big ? 'big' : ''} ${wide ? 'wide' : ''} ${sm ? 'sm' : ''}`} aria-pressed={on} onClick={onClick}>
-      {on ? '입금 ✓' : '미입금'}
-      {!sm && <Icon name="refresh" size={16} className="sw" />}
-    </button>
-  );
-}
-export function ShipBadge({ on }) {
-  return <span className={`bd ${on ? 'bd-ship' : 'bd-wait'}`}>{on ? '발송완료 ✓' : '미발송'}</span>;
-}
-export function PayBadge({ on }) {
-  return <span className={`bd ${on ? 'bd-paid' : 'bd-unpaid'}`}>{on ? '입금 ✓' : '미입금'}</span>;
-}
-
 export function Money({ value, className = '' }) {
   return (
     <span className={`num ${className}`}>
@@ -146,23 +57,10 @@ export function Money({ value, className = '' }) {
   );
 }
 
-export function EmptyState({ sub, children }) {
-  return (
-    <div className="card">
-      <div className="empty">
-        <EmptyArt />
-        <p className="empty-t">{EMPTY_MSG}</p>
-        {sub && <p className="empty-s">{sub}</p>}
-        {children && <div className="btns">{children}</div>}
-      </div>
-    </div>
-  );
-}
-
 export function NoMatch({ title, onReset }) {
   return (
     <div className="card nomatch">
-      <Icon name="search" size={40} style={{ color: '#94A3B8' }} />
+      <Icon name="search" size={40} style={{ color: 'var(--color-slate-400)' }} />
       <p className="t-sec">{title}</p>
       <p className="sub">검색어나 기간을 바꿔 보세요.</p>
       {onReset && (

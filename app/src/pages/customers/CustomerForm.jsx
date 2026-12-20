@@ -1,3 +1,4 @@
+// S10 고객 등록·수정 (/customers/new, /customers/:id/edit)
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Page from '../../components/Page.jsx';

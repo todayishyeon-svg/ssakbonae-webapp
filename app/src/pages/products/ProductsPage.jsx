@@ -1,3 +1,4 @@
+// S11 상품 목록 (/products)
 import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -16,7 +17,6 @@ export default function ProductsPage() {
   return (
     <Page
       title="상품"
-      fab={{ to: '/products/new', label: '상품' }}
       actions={
         <button type="button" className="btn btn-primary" onClick={() => navigate('/products/new')}>
           <Icon name="plus" size={22} />
@@ -40,14 +40,14 @@ export default function ProductsPage() {
             {products.map((p) => (
               <li key={p.id}>
                 <button type="button" className={`pcard ${p.active ? '' : 'off'}`} onClick={() => navigate(`/products/${p.id}/edit`)}>
-                  <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, width: '100%', alignItems: 'center' }}>
+                  <span style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', width: '100%', alignItems: 'center' }}>
                     <span className="pn">{p.name}</span>
                     {!p.active && <span className="bd bd-off">판매중지</span>}
                   </span>
                   <span className="ps">{p.spec || '규격 없음'}</span>
                   <span className="pp">
                     {won(p.price)}
-                    <small style={{ fontSize: 18, marginLeft: 2 }}>원</small>
+                    <small style={{ fontSize: '1.125rem', marginLeft: 2 }}>원</small>
                   </span>
                 </button>
               </li>

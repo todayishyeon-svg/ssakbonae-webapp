@@ -1,8 +1,9 @@
+// S15 주문 복제 (/orders/:id/clone)
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
-import Sheet from '../../components/Sheet.jsx';
+import Sheet from '../../components/BottomSheet.jsx';
 import { AddressFields } from '../../components/AddressSearch.jsx';
 import { PayToggle, SearchBar, TextField, EmptyState } from '../../components/ui.jsx';
 import { useData } from '../../data/DataContext.jsx';
@@ -158,7 +159,7 @@ export default function OrderClone() {
         </dl>
         <ul className="stack-sm" style={{ gap: 6 }}>
           {items.map((it, i) => (
-            <li key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 17 }}>
+            <li key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', fontSize: 17 }}>
               <span>
                 <b>{it.name}</b> <span className="sub">{it.spec} × {it.qty}</span>
               </span>
@@ -196,7 +197,7 @@ export default function OrderClone() {
         )}
         <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderTop: '1.5px solid #DCD8CB', paddingTop: 10 }}>
           <span style={{ fontWeight: 700 }}>총금액</span>
-          <span className="num" style={{ fontSize: 24, fontWeight: 800 }}>{won(total)}원</span>
+          <span className="num" style={{ fontSize: '1.5rem', fontWeight: 800 }}>{won(total)}원</span>
         </p>
       </section>
 

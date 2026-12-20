@@ -59,7 +59,7 @@ export function OrdersEmpty() {
         <Icon name="plus" size={22} />
         주문 등록
       </button>
-      <button type="button" className="btn btn-sub btn-block" onClick={() => navigate('/import')}>
+      <button type="button" className="btn btn-sub btn-block" onClick={() => navigate('/orders/import-cafe24')}>
         <Icon name="upload" size={22} />
         카페24 가져오기
       </button>
@@ -148,23 +148,23 @@ export function OrderDetail({ o, onDeleted }) {
   return (
     <div className="stack">
       <section className="card pad stack-sm" style={{ gap: 12 }}>
-        <p className="sub small" style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontWeight: 600 }}>
+        <p className="sub small" style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontWeight: 600 }}>
           <span>{kDate(o.orderDate)} 주문</span>
           <span className={`src ${o.source === 'cafe24' ? 'src-c24' : ''}`}>{sourceLabel(o)} 등록</span>
         </p>
-        <h2 className="t-title" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <h2 className="t-title" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
           {o.buyerName}
           {o.receiverName !== o.buyerName && (
             <>
-              <span style={{ color: '#94A3B8', fontWeight: 600 }}>→</span>
+              <span style={{ color: 'var(--color-slate-400)', fontWeight: 600 }}>→</span>
               {o.receiverName}
             </>
           )}
         </h2>
-        <p style={{ fontSize: 18, color: '#334155' }}>{orderSummary(o)}</p>
-        <p className="num" style={{ fontSize: 32, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.2 }}>
+        <p style={{ fontSize: '1.125rem', color: 'var(--color-slate-700)' }}>{orderSummary(o)}</p>
+        <p className="num" style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.2 }}>
           {won(o.totalAmount)}
-          <span style={{ fontSize: 20, marginLeft: 2 }}>원</span>
+          <span style={{ fontSize: '1.25rem', marginLeft: 2 }}>원</span>
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <ShipToggle on={isShipped(o)} onClick={() => act.toggleShip(o)} big wide />

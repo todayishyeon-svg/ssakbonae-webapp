@@ -1,3 +1,4 @@
+// S13·S14로 가는 모바일 더보기 메뉴 (/more)
 import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -5,9 +6,9 @@ import { useAuth } from '../../features/auth/AuthContext.jsx';
 import { useData } from '../../data/DataContext.jsx';
 
 const MENU = [
-  { to: '/import', icon: 'upload', label: '카페24 주문 가져오기' },
-  { to: '/tracking', icon: 'truck', label: '운송장번호 일괄 입력' },
-  { to: '/couriers', icon: 'box', label: '택배사 관리' },
+  { to: '/orders/import-cafe24', icon: 'upload', label: '카페24 주문 가져오기' },
+  { to: '/orders/tracking-input', icon: 'truck', label: '운송장번호 일괄 입력' },
+  { to: '/settings/couriers', icon: 'box', label: '택배사 관리' },
   { to: '/settings', icon: 'settings', label: '설정' },
   { to: '/me', icon: 'logout', label: '내 정보 · 로그아웃' },
 ];
@@ -19,8 +20,8 @@ export default function More() {
   const name = user?.name || settings.owner?.name || '';
   return (
     <Page title="더보기">
-      <button type="button" className="card" onClick={() => navigate('/me')} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 16, textAlign: 'left', width: '100%' }}>
-        <span className="avatar" style={{ width: 56, height: 56, fontSize: 24 }}>{name.slice(0, 1) || '김'}</span>
+      <button type="button" className="card" onClick={() => navigate('/me')} style={{ display: 'flex', alignItems: 'center', gap: '0.875rem', padding: '1rem', textAlign: 'left', width: '100%' }}>
+        <span className="avatar" style={{ width: '3.5rem', height: '3.5rem', fontSize: 24 }}>{name.slice(0, 1) || '김'}</span>
         <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <b style={{ fontSize: 20 }}>{name}</b>
           <span className="sub small">{settings.farm.name}</span>

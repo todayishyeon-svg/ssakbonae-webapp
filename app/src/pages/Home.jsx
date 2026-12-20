@@ -1,3 +1,4 @@
+// S02 오늘 현황 (/)
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Page from '../components/Page.jsx';
@@ -41,7 +42,7 @@ export default function Home() {
           </button>
         ))}
       </div>
-      <p className="sub small" style={{ marginTop: 10, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+      <p className="sub small" style={{ marginTop: '0.625rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
         <Icon name="calendar" size={18} />
         <span className="num">{rangeText}</span>
       </p>
@@ -85,7 +86,7 @@ export default function Home() {
         )}
         {s.unsent > 0 && (
           <div className="row-btns">
-            <button type="button" className="btn btn-primary" onClick={() => navigate('/tracking')}>
+            <button type="button" className="btn btn-primary" onClick={() => navigate('/orders/tracking-input')}>
               <Icon name="truck" size={22} />
               운송장 입력
             </button>
@@ -159,13 +160,13 @@ export default function Home() {
               <button type="button" className="row-link" onClick={() => navigate(`/customers/${c.id}`)}>
                 <span className={`rk ${i < 3 ? 'top' : ''}`}>{i + 1}</span>
                 <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <span style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 18, fontWeight: 800 }}>
+                  <span style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', fontSize: '1.125rem', fontWeight: 800 }}>
                     {c.name}
                     <span className={`gb ${gradeClass(grades, c.gradeId)}`}>{grades.find((g) => g.id === c.gradeId)?.name || '등급 없음'}</span>
                   </span>
                   <span className="sub small num">{stat.count}건 구매</span>
                 </span>
-                <span className="num" style={{ fontSize: 19, fontWeight: 800 }}>
+                <span className="num" style={{ fontSize: '1.1875rem', fontWeight: 800 }}>
                   {won(stat.amount)}원
                 </span>
               </button>
@@ -181,7 +182,7 @@ export default function Home() {
       <Page title="오늘 현황" home>
         {periodPicker}
         {statGrid}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 1fr)', gap: 24, alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 1fr)', gap: '1.5rem', alignItems: 'start' }}>
           <section className="stack-sm" aria-label="우수고객 TOP 10">
             {topHead}
             {top.length === 0 ? (
@@ -203,7 +204,7 @@ export default function Home() {
                       <tr key={c.id} onClick={() => navigate(`/customers/${c.id}`)}>
                         <td><span className={`rk ${i < 3 ? 'top' : ''}`}>{i + 1}</span></td>
                         <td>
-                          <button type="button" className="link plain" style={{ fontSize: 18, color: 'var(--color-text)', minHeight: 44 }}>
+                          <button type="button" className="link plain" style={{ fontSize: '1.125rem', color: 'var(--color-text)', minHeight: 44 }}>
                             {c.name}
                           </button>
                         </td>
@@ -252,7 +253,7 @@ export default function Home() {
       <Page title="오늘 현황" home>
         {periodPicker}
         {statGrid}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 20, alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '1.25rem', alignItems: 'start' }}>
           <div className="stack-sm">
             <h2 className="t-sec">지금 할 일</h2>
             {slip || topEmpty}
@@ -264,7 +265,7 @@ export default function Home() {
   }
 
   return (
-    <Page home fab={{ to: '/orders/new', label: '주문' }}>
+    <Page home>
       {periodPicker}
       {slip}
       {statGrid}

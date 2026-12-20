@@ -42,22 +42,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 앱 구조 (`app/src`)
 
 - 폴더: `app/`(App, routes), `pages/`(화면), `components/`(공통 부품), `layouts/`, `features/`(화면 밖 기능: `auth/`, `orders/`의 목록 필터·동작 훅), `data/`(저장소), `lib/`(순수 함수, `useBreakpoint`), `styles/`.
-- `app/routes.jsx`: `createBrowserRouter`를 쓴다. 라우트 `handle` 값:
+- `app/routes.jsx`: `createBrowserRouter`를 쓴다. 각 라우트 옆 주석과 각 화면 파일 첫 줄에 화면 ID(S01~S17, S17은 404)가 있다. 주소: `/orders/import-cafe24`, `/orders/export-invoice`, `/orders/tracking-input`, `/settings/grades`, `/settings/templates`, `/settings/couriers`. 라우트 `handle` 값:
   - `tab`: 모바일 하단 탭
   - `nav`: 태블릿·PC 메뉴
   - `form`: 모바일 탭바를 숨긴다
   - `split`: 태블릿·PC에서 화면이 스크롤을 직접 관리한다(목록|상세, 표+오른쪽 패널)
-- `layouts/Layouts.jsx`: `useBreakpoint()`로 `MobileLayout` / `TabletLayout` / `DesktopLayout` 중 하나를 고른다.
-- `components/Page.jsx`: 모든 화면이 `<Page title back actions fab footer narrow>`를 쓴다. 모바일은 고정 머리글·떠 있는 버튼·고정 바닥 버튼, 태블릿·PC는 제목줄 버튼을 그린다. 설정의 글씨 크기(`zoom`)도 여기서 적용한다.
+  - `fab`: 모바일 떠 있는 버튼. 없으면 "+ 주문", `{to, label}`이면 그 버튼, `false`면 숨김
+- `layouts/AppLayout.jsx`: `useBreakpoint()`(`lib/useBreakpoint.js`, 48em·80em = 768px·1280px)로 `MobileLayout`(아래 탭 5개 + 떠 있는 버튼) / `TabletLayout`(레일 96px) / `DesktopLayout`(사이드바 240px + 위 검색줄) 중 하나를 고른다. 지금 메뉴는 초록 + 굵기 800, 나머지는 회색 600.
+- `components/Page.jsx`: 모든 화면이 `<Page title back actions footer narrow>`를 쓴다. 모바일은 고정 머리글·고정 바닥 버튼, 태블릿·PC는 제목줄 버튼을 그린다. 설정의 글씨 크기(`zoom`)도 여기서 적용한다.
 - `data/DataContext.jsx`:
   - 모든 컬렉션을 `repo`로 구독하고, 데이터와 `actions`를 내준다.
   - 쓰기와 업무 규칙은 전부 `actions`에 모은다(고객 자동 등록, 카페24 가져오기, 운송장 저장 → 발송완료, 쓰인 택배사는 숨김).
   - 상태 변경 함수는 5초 되돌리기 토스트용 `undo` 함수를 돌려준다.
-- `components/Feedback.jsx`: `showToast(msg, {undo})`, `saved()`, `await confirm({...})`.
+- 공통 부품(`components/`): `Button`(primary·secondary·danger·dangerLine·quiet), `TextField`·`Field`, `SearchBar`, `Toggle`·`ShipToggle`·`PayToggle`, `StatusBadge`·`ShipBadge`·`PayBadge`, `BottomSheet`(모바일 시트, 넓은 화면은 가운데 창)·`Modal`, `ConfirmDialog`, `EmptyState`, `Spinner`. `ui.jsx`는 이들을 다시 내보내고 `Select`·`Checkbox`·`Money`·`NoMatch`·`CallSmsButtons`·`Steps`·`Section`을 둔다.
+- 알림: `components/Toast.jsx`의 `ToastProvider` + `useToast()` → `success/error/info(msg, {action:{label,onClick}})`. 기본 3초, 되돌리기가 있으면 5초, error는 6초 + [닫기], error는 `role="alert"` 나머지는 `role="status"`. `components/Feedback.jsx`의 `useFeedback()`은 그 위에 `showToast(msg, {undo, ok})`, `saved()`, `await confirm({...})`를 준다.
 - 스타일:
   - `styles/tokens.css`: PRD 4-4 토큰 + 시안 전용 값. 주 버튼 검정은 `--color-action`, `--color-accent`만 시안 값.
   - `styles/global.css`: Pretendard 글꼴(CDN), 본문 18px
   - `styles/components.css`: `.btn`, `.tg`, `.ocard`, `.slip`, `.fsec` 등 시안과 같은 이름의 클래스
+  - CSS에는 색을 직접 쓰지 않는다(모두 `tokens.css` 변수). 크기는 rem(1~3px 테두리만 px), 화면 구간 미디어쿼리는 em.
   - `styles/layouts.css`
 - 주문 목록 필터는 주소창 쿼리(`q`, `period`, `tab`, `from`, `to`, `sort`, `dir`)에 둔다.
 

@@ -33,33 +33,101 @@
   --color-hair: #E3E0D5;
   --color-paper: #EFEDE6;
 
-  --font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif;
-  --fs-body: 18px;
-  --fs-label: 16px;
-  --fs-title: 24px;
-  --fs-number: 32px;
-  --fs-money: 28px;
+  /* 시안 보조 색 — 화면 CSS는 아래 변수만 쓴다 */
+  /* 기본 */
+  --color-black: #000;
+  --color-white: #fff;
+  /* 회색(슬레이트) */
+  --color-slate-100: #F1F5F9;
+  --color-slate-100b: #EEF2F7;
+  --color-slate-200: #E2E8F0;
+  --color-slate-400: #94A3B8;
+  --color-slate-50: #F8FAFC;
+  --color-slate-500: #64748B;
+  --color-slate-700: #334155;
+  /* 회색 */
+  --color-gray-100: #F2F2F2;
+  --color-gray-50: #F8F9FA;
+  --color-gray-75: #F4F5F7;
+  /* 초록 */
+  --color-green-200: #BBF7D0;
+  --color-green-25: #F6FBF8;
+  --color-green-300: #86EFAC;
+  --color-green-50: #F0FAF4;
+  --color-green-line: #86C9A0;
+  --color-green-line-light: #BFE3CC;
+  --color-primary-ring: rgba(21,128,61,.18);
+  /* 노랑 */
+  --color-amber-200: #FDE68A;
+  --color-amber-50: #FFFBEB;
+  --color-amber-500: #F59E0B;
+  --color-amber-700: #B45309;
+  --color-amber-800: #92400E;
+  --color-amber-line: #F3D98B;
+  /* 빨강 */
+  --color-red-25: #FFF6F6;
+  --color-red-50: #FFF1F1;
+  --color-red-800: #9F1D1D;
+  --color-red-900: #7F1D1D;
+  --color-red-line: #F3B4B4;
+  /* 발송(파랑) */
+  --color-ship-light: #E6F6FA;
+  --color-ship-line: #9FD8E8;
+  /* 남보라 */
+  --color-indigo-200: #C7D2FE;
+  --color-indigo-50: #EEF2FF;
+  /* 종이(미색) */
+  --color-paper-2: #F3F1EA;
+  --color-paper-3: #F1F0EB;
+  --color-paper-4: #EEEBE2;
+  --color-paper-5: #E9E6DC;
+  --color-paper-dark: #B9B4A3;
+  --color-paper-light: #FBFAF6;
+  --color-paper-line: #E2DED2;
+  --color-paper-line-2: #E1DDD0;
+  --color-paper-line-3: #DCD8CB;
+  --color-paper-line-4: #D6D2C4;
+  /* 그림자·가림막 */
+  --color-scrim: rgba(15,23,42,.5);
+  --color-scrim-2: rgba(15,23,42,.48);
+  --color-shadow-14: rgba(30,41,59,.14);
+  --color-shadow-20: rgba(15,23,42,.2);
+  --color-shadow-25: rgba(15,23,42,.25);
+  --color-shadow-28: rgba(15,23,42,.28);
+  --color-shadow-30: rgba(15,23,42,.3);
+  --color-shadow-black-12: rgba(0,0,0,.12);
+  --color-shadow-black-28: rgba(0,0,0,.28);
+  /* Google 버튼(브랜드 규정) */
+  --color-google-line: #747775;
+  --color-google-text: #1F1F1F;
 
-  --radius: 12px;
-  --touch-min: 56px;
-  --space: 8px;                     /* 8px 단위 (8/16/24/32) */
-  --space-2: 16px;
-  --space-3: 24px;
-  --space-4: 32px;
+  --font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+  --fs-body: 1.125rem;
+  --fs-label: 1rem;
+  --fs-title: 1.5rem;
+  --fs-number: 2rem;
+  --fs-money: 1.75rem;
+
+  --radius: 0.75rem;
+  --touch-min: 3.5rem;
+  --space: 0.5rem;                     /* 0.5rem 단위 (8/16/24/32) */
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2rem;
 
   /* 레이아웃 */
-  --tabbar-h: 84px;
-  --header-h: 64px;
-  --rail-w: 96px;
-  --sidebar-w: 240px;
-  --topbar-h: 76px;
-  --drawer-w: 460px;
+  --tabbar-h: 5.25rem;
+  --header-h: 4rem;
+  --rail-w: 6rem;
+  --sidebar-w: 15rem;
+  --topbar-h: 4.75rem;
+  --drawer-w: 28.75rem;
 }
 
 /* 태블릿 · PC: 본문 19px, 숫자 더 크게 (PRD 4-4) */
-@media (min-width: 768px) {
-  :root { --fs-body: 19px; --fs-money: 30px; }
+@media (min-width: 48em) { /* 768px */
+  :root { --fs-body: 1.1875rem; --fs-money: 1.875rem; }
 }
-@media (min-width: 1280px) {
-  :root { --fs-number: 40px; --fs-money: 34px; }
+@media (min-width: 80em) { /* 1280px */
+  :root { --fs-number: 2.5rem; --fs-money: 2.125rem; }
 }

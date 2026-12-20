@@ -1,3 +1,4 @@
+// S14 내 정보·로그아웃 (/me)
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../features/auth/AuthContext.jsx';
@@ -17,8 +18,8 @@ export default function Me() {
 
   return (
     <Page title="내 정보" back="/more" backMobileOnly narrow>
-      <section className="card pad" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, textAlign: 'center' }}>
-        <span className="avatar" style={{ width: 88, height: 88, fontSize: 36 }}>{name.slice(0, 1) || '김'}</span>
+      <section className="card pad" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem', textAlign: 'center' }}>
+        <span className="avatar" style={{ width: '5.5rem', height: '5.5rem', fontSize: 36 }}>{name.slice(0, 1) || '김'}</span>
         <p className="t-title">{name}</p>
         {user?.email && <p className="sub">{user.email}</p>}
         <p className="bd bd-none" style={{ height: 34 }}>

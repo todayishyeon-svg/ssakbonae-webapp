@@ -29,7 +29,7 @@ export function useOrderActions() {
       showToast(`${ids.length}건을 입금 완료로 바꿨어요`, { undo });
     },
     bulkExport(ids) {
-      navigate('/export', { state: { ids } });
+      navigate('/orders/export-invoice', { state: { ids } });
     },
     async remove(ids, after) {
       const one = ids.length === 1 ? orders.find((o) => o.id === ids[0]) : null;

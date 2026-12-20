@@ -1,3 +1,4 @@
+// S12 상품 등록·수정 (/products/new, /products/:id/edit)
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
