@@ -1,31 +1,42 @@
 // S14 내 정보·로그아웃 (/me)
+import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
-import { useAuth } from '../../features/auth/AuthContext.jsx';
+import { useAuth } from '../../app/AuthProvider.jsx';
+import { koreanError } from '../../lib/firebaseErrors.js';
 import { useData } from '../../data/DataContext.jsx';
 import { useFeedback } from '../../components/Feedback.jsx';
 
 export default function Me() {
-  const { user, logout } = useAuth();
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
   const { settings } = useData();
-  const { confirm } = useFeedback();
-  const name = user?.name || settings.owner?.name || '';
+  const { confirm, toast } = useFeedback();
+  const name = user?.name || '';
 
   const onLogout = async () => {
     const ok = await confirm({ title: '로그아웃할까요?', body: '다시 쓰려면 Google 계정으로 로그인하면 돼요. 저장한 정보는 그대로 있어요.', ok: '로그아웃' });
-    if (ok) logout();
+    if (!ok) return;
+    try {
+      await signOut();
+      navigate('/login', { replace: true });
+    } catch (e) {
+      toast.error(koreanError(e, '로그아웃하지 못했어요. 잠시 뒤 다시 눌러 주세요.'));
+    }
   };
 
   return (
     <Page title="내 정보" back="/more" backMobileOnly narrow>
       <section className="card pad" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem', textAlign: 'center' }}>
-        <span className="avatar" style={{ width: '5.5rem', height: '5.5rem', fontSize: 36 }}>{name.slice(0, 1) || '김'}</span>
-        <p className="t-title">{name}</p>
+        <span className="avatar" style={{ width: '5.5rem', height: '5.5rem', fontSize: 36 }}>{name.slice(0, 1) || '나'}</span>
+        <p className="t-title">{name || '이름 없음'}</p>
         {user?.email && <p className="sub">{user.email}</p>}
-        <p className="bd bd-none" style={{ height: 34 }}>
-          <Icon name="store" size={16} />
-          {settings.farm.name}
-        </p>
+        {settings.farm.name && (
+          <p className="bd bd-none" style={{ height: '2.125rem' }}>
+            <Icon name="store" size={16} />
+            {settings.farm.name}
+          </p>
+        )}
         <p className="hint">구글 계정으로 로그인했어요. 내 정보는 나만 볼 수 있어요.</p>
       </section>
       <button type="button" className="btn btn-dline btn-block" onClick={onLogout}>

@@ -105,7 +105,7 @@ export default function TrackingBatch() {
                     {o.courierName} {o.trackingNo}
                   </span>
                 </span>
-                <a className="btn btn-sub btn-sm" href={smsHref(o.buyerPhone, fillTemplate(settings.smsTemplates.ship, o, courierById(o.courierId)))}>
+                <a className="btn btn-sub btn-sm" href={smsHref(o.buyerPhone, fillTemplate(settings.smsTemplates.shipped, o, courierById(o.courierId), settings.farm))}>
                   <Icon name="sms" size={20} />
                   문자
                 </a>

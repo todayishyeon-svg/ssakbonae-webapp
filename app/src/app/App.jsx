@@ -1,6 +1,6 @@
 import { RouterProvider } from 'react-router-dom';
 import { firebaseConfigError } from '../firebase.js';
-import { AuthProvider } from '../features/auth/AuthContext.jsx';
+import { AuthProvider } from './AuthProvider.jsx';
 import { DataProvider } from '../data/DataContext.jsx';
 import { FeedbackProvider } from '../components/Feedback.jsx';
 import { ToastProvider } from '../components/Toast.jsx';

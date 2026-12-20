@@ -3,7 +3,7 @@ import { NavLink, Outlet, useMatches, useNavigate, useLocation } from 'react-rou
 import Icon from '../components/Icon.jsx';
 import { useBreakpoint } from '../lib/useBreakpoint.js';
 import { useData } from '../data/DataContext.jsx';
-import { useAuth } from '../features/auth/AuthContext.jsx';
+import { useAuth } from '../app/AuthProvider.jsx';
 import { kDate, todayStr } from '../lib/format.js';
 
 function useRouteHandle() {
@@ -143,10 +143,12 @@ function DesktopLayout() {
       <nav className="sidebar" aria-label="주요 메뉴">
         <div className="brand">
           <img src="/icons/logo-wordmark.png" alt="싹보내" />
-          <span className="bd bd-none" style={{ alignSelf: 'flex-start' }}>
-            <Icon name="store" size={16} />
-            {settings.farm.name}
-          </span>
+          {settings.farm.name && (
+            <span className="bd bd-none" style={{ alignSelf: 'flex-start' }}>
+              <Icon name="store" size={16} />
+              {settings.farm.name}
+            </span>
+          )}
         </div>
         {SIDE.map((g, i) => (
           <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -161,10 +163,10 @@ function DesktopLayout() {
         ))}
         <NavLink to="/me" className={() => `sd me ${nav === 'me' ? 'on' : ''}`}>
           <span className="avatar" style={{ width: '2.5rem', height: '2.5rem', fontSize: 17 }}>
-            {(user?.name || settings.owner?.name || '김').slice(0, 1)}
+            {(user?.name || '나').slice(0, 1)}
           </span>
           <span className="cell-2">
-            <b>{user?.name || settings.owner?.name}</b>
+            <b>{user?.name}</b>
             <span className="s">내 정보 · 로그아웃</span>
           </span>
         </NavLink>

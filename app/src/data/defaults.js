@@ -10,16 +10,18 @@ export const DEFAULT_SETTINGS = {
   fontScale: 1,
   lastBackup: '',
   cafe24Mapping: {},
+  // 키 이름은 PRD 7-1(shipped·payment·thanks), 발송 안내 문구는 PRD 7-7
   smsTemplates: {
-    ship: '{주문자}님, 주문하신 상품을 {택배사}로 보냈어요. 운송장번호는 {운송장번호}예요. 배송 조회: {조회링크}',
-    pay: '{주문자}님, 주문 금액 {금액}원 입금 부탁드려요.',
-    thanks: '{주문자}님, 늘 찾아 주셔서 고마워요. 맛있게 드시고 또 찾아 주세요.',
+    shipped: '{주문자}님, {농가명}입니다. 주문하신 상품을 {택배사}로 보냈어요.\n운송장번호 {운송장번호} / 배송조회 {조회링크}',
+    payment: '{주문자}님, {농가명}입니다. 주문 금액 {금액}원 입금 부탁드려요.',
+    thanks: '{주문자}님, {농가명}입니다. 늘 찾아 주셔서 고마워요. 맛있게 드시고 또 찾아 주세요.',
   },
 };
 
+// 새 고객은 isDefault 등급(일반회원)으로 등록한다
 export const DEFAULT_GRADES = [
-  { id: 'g-regular', name: '정회원', order: 0 },
-  { id: 'g-basic', name: '일반회원', order: 1 },
+  { id: 'g-regular', name: '정회원', order: 0, isDefault: false },
+  { id: 'g-basic', name: '일반회원', order: 1, isDefault: true },
 ];
 
 export function defaultCouriers() {

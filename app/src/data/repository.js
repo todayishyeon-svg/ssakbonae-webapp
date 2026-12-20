@@ -11,8 +11,6 @@ export const repo = {
   subscribe: (col, query, cb) => store.subscribe(col, query, cb), // 해제 함수 반환
   /** ops: [{type:'add'|'update'|'remove'|'replace', col, id?, data?, patch?, rows?}] */
   batch: (ops) => store.batch(ops),
-  isInitialized: () => store.isInitialized(),
-  markInitialized: () => store.markInitialized(),
 };
 
 export const COLLECTIONS = ['orders', 'customers', 'products', 'grades', 'couriers', 'settings'];

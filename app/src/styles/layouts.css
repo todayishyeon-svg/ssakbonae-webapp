@@ -84,3 +84,14 @@
 .m-shell:has(.selbar) .fab { display: none; }
 /* 모바일: 알림은 아래 탭(+ 떠 있는 버튼) 위로 올린다 */
 body:has(.tabbar) .toast { bottom: calc(var(--tabbar-h) + 1rem + env(safe-area-inset-bottom)); }
+
+/* 로그인 확인 중·첫 준비 실패 화면 (ProtectedRoute) */
+.gate { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: var(--space-4) var(--space-3); background: var(--color-bg); }
+.gate-card { width: 100%; max-width: 30rem; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-3); border-radius: var(--radius); background: var(--color-surface); border: 2px solid var(--color-border); text-align: center; }
+.gate-ic { width: 4rem; height: 4rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--color-red-50); color: var(--color-danger); }
+.gate-card .btn { margin-top: var(--space); }
+
+/* 앱 안 브라우저 안내 (S01) */
+.inapp { display: flex; flex-direction: column; gap: 0.75rem; padding: 1.25rem; border-radius: var(--radius); background: var(--color-amber-50); border: 2px solid var(--color-wait-line); color: var(--color-wait-text); font-size: var(--fs-body); line-height: 1.5; text-align: left; }
+.inapp-t { display: flex; align-items: center; gap: 0.5rem; font-size: 1.25rem; font-weight: 800; color: var(--color-text); }
+.inapp-url { padding: 0.75rem; border-radius: 0.625rem; background: var(--color-white); border: 1px solid var(--color-wait-line); color: var(--color-text); font-size: 1rem; word-break: break-all; user-select: all; -webkit-user-select: all; }

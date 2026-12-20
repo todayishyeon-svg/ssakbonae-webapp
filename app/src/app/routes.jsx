@@ -1,5 +1,5 @@
-import { Navigate, createBrowserRouter } from 'react-router-dom';
-import { useAuth } from '../features/auth/AuthContext.jsx';
+import { createBrowserRouter } from 'react-router-dom';
+import ProtectedRoute, { GuestOnly } from './ProtectedRoute.jsx';
 import AppLayout from '../layouts/AppLayout.jsx';
 import Login from '../pages/Login.jsx';
 import Home from '../pages/Home.jsx';
@@ -23,15 +23,6 @@ import Grades from '../pages/settings/Grades.jsx';
 import Templates from '../pages/settings/Templates.jsx';
 import NotFound from '../pages/NotFound.jsx';
 
-function RequireAuth({ children }) {
-  const { user } = useAuth();
-  return user ? children : <Navigate to="/login" replace />;
-}
-function GuestOnly({ children }) {
-  const { user } = useAuth();
-  return user ? <Navigate to="/" replace /> : children;
-}
-
 // handle 값
 //  tab   = 모바일 아래 탭 / nav = 태블릿·PC 메뉴 / form = 아래 탭과 + 버튼 숨김
 //  split = 태블릿·PC에서 목록+상세 나눠 보기
@@ -43,7 +34,7 @@ export const router = createBrowserRouter([
   { path: '/login', element: <GuestOnly><Login /></GuestOnly> }, // S01
   {
     path: '/',
-    element: <RequireAuth><AppLayout /></RequireAuth>,
+    element: <ProtectedRoute><AppLayout /></ProtectedRoute>, // /login 말고 모든 화면(404 포함)을 감싼다
     children: [
       { index: true, element: <Home />, handle: { tab: 'home' } }, // S02
       { path: 'orders', element: <OrdersPage />, handle: { tab: 'orders', split: true } }, // S03

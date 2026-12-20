@@ -2,7 +2,7 @@
 import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
-import { useAuth } from '../../features/auth/AuthContext.jsx';
+import { useAuth } from '../../app/AuthProvider.jsx';
 import { useData } from '../../data/DataContext.jsx';
 
 const MENU = [
@@ -17,11 +17,11 @@ export default function More() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { settings } = useData();
-  const name = user?.name || settings.owner?.name || '';
+  const name = user?.name || '';
   return (
     <Page title="더보기">
       <button type="button" className="card" onClick={() => navigate('/me')} style={{ display: 'flex', alignItems: 'center', gap: '0.875rem', padding: '1rem', textAlign: 'left', width: '100%' }}>
-        <span className="avatar" style={{ width: '3.5rem', height: '3.5rem', fontSize: 24 }}>{name.slice(0, 1) || '김'}</span>
+        <span className="avatar" style={{ width: '3.5rem', height: '3.5rem', fontSize: 24 }}>{name.slice(0, 1) || '나'}</span>
         <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <b style={{ fontSize: 20 }}>{name}</b>
           <span className="sub small">{settings.farm.name}</span>

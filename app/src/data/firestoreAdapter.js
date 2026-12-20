@@ -17,5 +17,3 @@ export function subscribe(col, query, cb) {
   cb([]);
   return () => {};
 }
-export const isInitialized = () => false;
-export const markInitialized = () => {};

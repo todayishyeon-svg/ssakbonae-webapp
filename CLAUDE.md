@@ -27,10 +27,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `app/`에 시안을 옮긴 React 앱이 있다. 16개 화면은 모두 있지만 저장소가 아직 비어 있다.
 
 - **저장소:** localAdapter는 없앴다. `app/src/data/repository.js`는 `firestoreAdapter.js` 하나만 부른다. 이 어댑터는 아직 껍데기라서 읽으면 빈 목록을 주고, 저장하면 한국어 오류를 낸다(`components/Feedback.jsx`가 처리 안 된 오류를 토스트로 보여 준다). 다음 단계에서 `users/{uid}/…` 읽기·쓰기를 채운다.
-- **로그인:** 아직 흉내만 낸다(`features/auth/AuthContext.jsx`, 로그인 표시만 localStorage에 둔다). 다음 단계에서 Google 로그인으로 바꾸고, 첫 로그인 때 `ensureInitialized()`(`data/DataContext.jsx`)로 `data/defaults.js`의 기본 설정·등급 2개·택배사 5곳을 만든다.
+- **로그인:** Google 로그인(Firebase Auth)이 된다.
+  - `app/AuthProvider.jsx`: `useAuth()` → `{user:{uid,name,email,photoURL}, loading, signIn(mode), signOut, authError, setup, retrySetup}`. `signIn('popup')`은 PC, `signIn('redirect')`는 모바일·태블릿이고, 팝업이 막히면 redirect로 다시 한다.
+  - `app/ProtectedRoute.jsx`: 로그인 전이면 `/login?next=원래주소`로 보낸다. `GuestOnly`는 로그인한 채 `/login`에 오면 `next`(없으면 `/`)로 보낸다.
+  - 로그인하면 `data/userSetup.js`의 `ensureUserSetup()`이 `users/{uid}`가 없을 때만 writeBatch 한 번으로 문서·등급 2개(`g-basic` 일반회원 isDefault, `g-regular` 정회원)·택배사 5곳(`cr-cj` 등, CJ isDefault)을 만든다. 15초 안에 끝나지 않거나 실패하면 오류 화면과 [다시 시도]를 보여 준다.
+  - 인앱 브라우저(`lib/inAppBrowser.js`)는 로그인 버튼 대신 안내와 [주소 복사]를 보여 준다.
+  - 오류 문구는 `lib/firebaseErrors.js`의 `koreanError()`로 만든다. `popup-closed-by-user`는 알리지 않는다.
 - **Firebase:** `app/src/firebase.js`가 `.env`의 `VITE_FIREBASE_*` 6개로 초기화하고 `app`, `auth`, `googleProvider`, `db`(persistentLocalCache + 여러 탭)를 내보낸다. 값이 비면 `firebaseConfigError`를 내보내고, `app/App.jsx`가 안내 화면을 보여 준다.
 - **설치만 하고 아직 안 쓰는 패키지:** `dayjs`(날짜는 아직 `lib/format.js`가 직접 계산), `react-daum-postcode`(주소 검색은 아직 `components/AddressSearch.jsx`가 스크립트를 직접 불러옴).
-- **아직 없는 것:** `app/src/lib/firebaseErrors.js`, `firestore.rules`, `firestore.indexes.json`, `firebase.json`, PWA 설정.
+- **아직 없는 것:** `firestore.rules`, `firestore.indexes.json`, `firebase.json`, PWA 설정.
 
 ## 명령어 (`app/`에서 실행)
 
@@ -41,7 +46,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 앱 구조 (`app/src`)
 
-- 폴더: `app/`(App, routes), `pages/`(화면), `components/`(공통 부품), `layouts/`, `features/`(화면 밖 기능: `auth/`, `orders/`의 목록 필터·동작 훅), `data/`(저장소), `lib/`(순수 함수, `useBreakpoint`), `styles/`.
+- 폴더: `app/`(App, routes, AuthProvider, ProtectedRoute), `pages/`(화면), `components/`(공통 부품), `layouts/`, `features/`(화면 밖 기능: `orders/`의 목록 필터·동작 훅), `data/`(저장소), `lib/`(순수 함수, `useBreakpoint`), `styles/`.
 - `app/routes.jsx`: `createBrowserRouter`를 쓴다. 각 라우트 옆 주석과 각 화면 파일 첫 줄에 화면 ID(S01~S17, S17은 404)가 있다. 주소: `/orders/import-cafe24`, `/orders/export-invoice`, `/orders/tracking-input`, `/settings/grades`, `/settings/templates`, `/settings/couriers`. 라우트 `handle` 값:
   - `tab`: 모바일 하단 탭
   - `nav`: 태블릿·PC 메뉴
@@ -50,6 +55,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `fab`: 모바일 떠 있는 버튼. 없으면 "+ 주문", `{to, label}`이면 그 버튼, `false`면 숨김
 - `layouts/AppLayout.jsx`: `useBreakpoint()`(`lib/useBreakpoint.js`, 48em·80em = 768px·1280px)로 `MobileLayout`(아래 탭 5개 + 떠 있는 버튼) / `TabletLayout`(레일 96px) / `DesktopLayout`(사이드바 240px + 위 검색줄) 중 하나를 고른다. 지금 메뉴는 초록 + 굵기 800, 나머지는 회색 600.
 - `components/Page.jsx`: 모든 화면이 `<Page title back actions footer narrow>`를 쓴다. 모바일은 고정 머리글·고정 바닥 버튼, 태블릿·PC는 제목줄 버튼을 그린다. 설정의 글씨 크기(`zoom`)도 여기서 적용한다.
+- 문자 템플릿 키는 PRD 7-1대로 `shipped`·`payment`·`thanks`다. `{농가명}`은 `fillTemplate(tpl, order, courier, settings.farm)`이 채운다.
 - `data/DataContext.jsx`:
   - 모든 컬렉션을 `repo`로 구독하고, 데이터와 `actions`를 내준다.
   - 쓰기와 업무 규칙은 전부 `actions`에 모은다(고객 자동 등록, 카페24 가져오기, 운송장 저장 → 발송완료, 쓰인 택배사는 숨김).

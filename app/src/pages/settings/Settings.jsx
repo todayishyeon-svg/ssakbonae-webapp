@@ -17,8 +17,8 @@ const SIZES = [
   { v: 1.25, label: '아주 크게' },
 ];
 const TEMPLATES = [
-  { key: 'ship', label: '발송 안내' },
-  { key: 'pay', label: '입금 안내' },
+  { key: 'shipped', label: '발송 안내' },
+  { key: 'payment', label: '입금 안내' },
   { key: 'thanks', label: '감사 인사' },
 ];
 

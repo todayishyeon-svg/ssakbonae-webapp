@@ -234,7 +234,7 @@ export function OrderDetail({ o, onDeleted }) {
           </span>
         </div>
         {!o.paid && (
-          <a className="btn btn-quiet btn-block" href={smsHref(o.buyerPhone, fillTemplate(settings.smsTemplates.pay, o, courier))}>
+          <a className="btn btn-quiet btn-block" href={smsHref(o.buyerPhone, fillTemplate(settings.smsTemplates.payment, o, courier, settings.farm))}>
             <Icon name="sms" size={22} />
             입금 안내 문자 보내기
           </a>
@@ -288,7 +288,7 @@ export function OrderDetail({ o, onDeleted }) {
                 <Icon name="link" size={22} />
                 배송조회
               </button>
-              <a className="btn btn-sub" href={smsHref(o.buyerPhone, fillTemplate(settings.smsTemplates.ship, o, courier))}>
+              <a className="btn btn-sub" href={smsHref(o.buyerPhone, fillTemplate(settings.smsTemplates.shipped, o, courier, settings.farm))}>
                 <Icon name="sms" size={22} />
                 발송 안내 문자 보내기
               </a>

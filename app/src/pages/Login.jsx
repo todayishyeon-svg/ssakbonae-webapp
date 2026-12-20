@@ -1,42 +1,99 @@
 // S01 로그인 (/login)
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Icon, { GoogleG } from '../components/Icon.jsx';
-import { useAuth, isInAppBrowser } from '../features/auth/AuthContext.jsx';
+import Button from '../components/Button.jsx';
+import { useToast } from '../components/Toast.jsx';
+import { useAuth } from '../app/AuthProvider.jsx';
 import { useBreakpoint } from '../lib/useBreakpoint.js';
+import { isInAppBrowser } from '../lib/inAppBrowser.js';
+import { isSilentAuthError, koreanError } from '../lib/firebaseErrors.js';
 
+const LOGIN_FAILED = '로그인하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+
+/** PC는 팝업, 모바일·태블릿은 페이지 이동(redirect)으로 로그인 (AUTH-01) */
 function GoogleButton() {
-  const { login } = useAuth();
+  const { signIn } = useAuth();
+  const toast = useToast();
+  const bp = useBreakpoint();
   const [busy, setBusy] = useState(false);
+  const onClick = async () => {
+    setBusy(true);
+    try {
+      await signIn(bp === 'desktop' ? 'popup' : 'redirect');
+    } catch (e) {
+      if (!isSilentAuthError(e)) toast.error(koreanError(e, LOGIN_FAILED));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <button
-      type="button"
-      className="gbtn"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        await login();
-      }}
-    >
+    <button type="button" className="gbtn" disabled={busy} aria-busy={busy} onClick={onClick}>
       <GoogleG />
-      <span>Google 계정으로 시작하기</span>
+      <span>{busy ? '로그인하고 있어요' : 'Google 계정으로 시작하기'}</span>
     </button>
   );
 }
 
-function InAppNotice() {
-  if (!isInAppBrowser()) return null;
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // 앱 안 브라우저는 clipboard API를 막는 경우가 많다
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  }
+}
+
+/** 카카오톡·네이버·인스타그램 앱 안: 로그인 버튼 대신 안내 + [주소 복사] */
+function InAppGuide() {
+  const toast = useToast();
+  const url = window.location.href;
+  const onCopy = async () => {
+    if (await copyText(url)) toast.success('주소를 복사했어요. 크롬이나 사파리 주소창에 붙여 넣어 주세요.');
+    else toast.error('주소를 복사하지 못했어요. 아래 주소를 길게 눌러 복사해 주세요.');
+  };
   return (
-    <p className="bk-banner" role="alert">
-      <span className="msg">
-        <Icon name="info" size={22} />
-        카카오톡 같은 앱 안에서는 로그인이 안 돼요. 오른쪽 위 메뉴에서 ‘다른 브라우저로 열기’를 눌러 크롬이나 사파리로 열어 주세요.
-      </span>
-    </p>
+    <div className="inapp" role="alert">
+      <p className="inapp-t">
+        <Icon name="info" size={24} />
+        크롬이나 사파리로 열어 주세요
+      </p>
+      <p>카카오톡·네이버·인스타그램 같은 앱 안에서는 Google 로그인이 막혀 있어요. 주소를 복사해서 크롬이나 사파리에 붙여 넣어 주세요.</p>
+      <p className="inapp-url">{url}</p>
+      <Button icon="copy" block onClick={onCopy}>
+        주소 복사
+      </Button>
+    </div>
   );
+}
+
+function LoginAction() {
+  return isInAppBrowser() ? <InAppGuide /> : <GoogleButton />;
+}
+
+/** redirect 로그인이 실패하고 돌아왔으면 알려 준다 */
+function useRedirectError() {
+  const { authError, clearAuthError } = useAuth();
+  const toast = useToast();
+  useEffect(() => {
+    if (!authError) return;
+    toast.error(koreanError(authError, LOGIN_FAILED));
+    clearAuthError();
+  }, [authError, clearAuthError, toast]);
 }
 
 export default function Login() {
   const bp = useBreakpoint();
+  useRedirectError();
   if (bp !== 'mobile') {
     return (
       <main className="login-w">
@@ -68,8 +125,7 @@ export default function Login() {
           <img src="/icons/logo-wordmark.png" alt="싹보내" style={{ width: 168 }} />
           <h2 style={{ fontSize: '1.875rem', fontWeight: 800, letterSpacing: '-0.03em' }}>반가워요. 시작해 볼까요?</h2>
           <p className="sub" style={{ fontSize: 19 }}>농가를 위한 고객·주문·송장 관리</p>
-          <InAppNotice />
-          <GoogleButton />
+          <LoginAction />
           <p className="sub" style={{ fontSize: '1rem', lineHeight: 1.55 }}>
             처음이면 자동으로 가입돼요.
             <br />
@@ -96,8 +152,7 @@ export default function Login() {
         <p className="sub" style={{ fontSize: 17 }}>농가를 위한 고객·주문·송장 관리</p>
       </div>
       <div className="stack" style={{ gap: 14 }}>
-        <InAppNotice />
-        <GoogleButton />
+        <LoginAction />
         <p className="sub" style={{ fontSize: '1rem', textAlign: 'center', lineHeight: 1.55 }}>
           처음이면 자동으로 가입돼요.
           <br />

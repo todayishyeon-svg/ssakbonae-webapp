@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { repo, SETTINGS_ID } from './repository.js';
-import { DEFAULT_SETTINGS, DEFAULT_GRADES, defaultCouriers } from './defaults.js';
+import { DEFAULT_SETTINGS } from './defaults.js';
 import { customerStats } from '../lib/stats.js';
 import { digits, todayStr } from '../lib/format.js';
 import { calcTotal, makeSearchText } from '../lib/orders.js';
@@ -8,17 +8,6 @@ import { calcTotal, makeSearchText } from '../lib/orders.js';
 const DataCtx = createContext(null);
 
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
-
-/** 첫 로그인: 설정 문서, 기본 등급 2개, 기본 택배사 5곳 (AUTH-02, CRR-03) */
-export async function ensureInitialized() {
-  if (repo.isInitialized()) return;
-  await repo.batch([
-    { type: 'replace', col: 'settings', rows: [DEFAULT_SETTINGS] },
-    { type: 'replace', col: 'grades', rows: DEFAULT_GRADES },
-    { type: 'replace', col: 'couriers', rows: defaultCouriers() },
-  ]);
-  repo.markInitialized();
-}
 
 export function DataProvider({ children }) {
   const [orders, setOrders] = useState([]);

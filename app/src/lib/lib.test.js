@@ -106,6 +106,7 @@ describe('문자 · 배송조회', () => {
   it('템플릿 단어를 바꾼다', () => {
     const o = { buyerName: '김영희', trackingNo: '123456789012', courierName: 'CJ대한통운', totalAmount: 45000 };
     expect(fillTemplate('{주문자}님 {택배사} {운송장번호} {금액}원 {조회링크}', o, cj)).toBe('김영희님 CJ대한통운 123456789012 45,000원 https://trace.example/?no=123456789012');
+    expect(fillTemplate('{주문자}님, {농가명}입니다.', o, cj, { name: '햇살농원' })).toBe('김영희님, 햇살농원입니다.');
   });
   it('조회 주소가 없으면 홈페이지 + 번호 복사', () => {
     expect(trackingLink({ homepageUrl: 'https://www.hanjin.com', trackingUrl: '' }, '1')).toEqual({ url: 'https://www.hanjin.com', needsCopy: true });
@@ -127,5 +128,24 @@ describe('고객 일괄 등록', () => {
     const r = classifyCustomerRows(rows, [{ id: 'c1', phone: '010-3333-4444', phoneDigits: '01033334444' }]);
     expect(r.map((x) => x.state)).toEqual(['ok', 'dup', 'bad', 'bad']);
     expect(r[1].existingId).toBe('c1');
+  });
+});
+
+describe('로그인 도우미', () => {
+  it('앱 안 브라우저를 알아본다', async () => {
+    const { isInAppBrowser } = await import('./inAppBrowser.js');
+    expect(isInAppBrowser('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 KAKAOTALK 10.8.0')).toBe(true);
+    expect(isInAppBrowser('Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 NAVER(inapp; search; 2000; 12.6.0)')).toBe(true);
+    expect(isInAppBrowser('Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Instagram 300.0')).toBe(true);
+    expect(isInAppBrowser('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36')).toBe(false);
+    expect(isInAppBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1')).toBe(false);
+  });
+  it('Firebase 오류를 한국어로 바꾸고, 사용자가 닫은 창은 조용히 넘긴다', async () => {
+    const { koreanError, isSilentAuthError } = await import('./firebaseErrors.js');
+    expect(koreanError({ code: 'auth/network-request-failed' })).toMatch(/인터넷/);
+    expect(koreanError({ code: 'permission-denied' })).toMatch(/권한/);
+    expect(koreanError({ code: 'what' }, '기본 문구')).toBe('기본 문구');
+    expect(isSilentAuthError({ code: 'auth/popup-closed-by-user' })).toBe(true);
+    expect(isSilentAuthError({ code: 'auth/popup-blocked' })).toBe(false);
   });
 });
