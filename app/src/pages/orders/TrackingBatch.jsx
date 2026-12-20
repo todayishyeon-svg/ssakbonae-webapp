@@ -9,7 +9,8 @@ import { useFeedback } from '../../components/Feedback.jsx';
 import { readSheetRows } from '../../lib/spreadsheet.js';
 import { digits, shortDate } from '../../lib/format.js';
 import { isShipped, orderSummary, sortOrders } from '../../lib/orders.js';
-import { fillTemplate, smsHref } from '../../lib/sms.js';
+import { fillTemplate } from '../../lib/sms.js';
+import SmsButton from '../../components/SmsButton.jsx';
 import { isValidTrackingNo } from '../../lib/tracking.js';
 
 /** 운송장번호 일괄 입력 (S09, SHP-04) */
@@ -105,10 +106,7 @@ export default function TrackingBatch() {
                     {o.courierName} {o.trackingNo}
                   </span>
                 </span>
-                <a className="btn btn-sub btn-sm" href={smsHref(o.buyerPhone, fillTemplate(settings.smsTemplates.shipped, o, courierById(o.courierId), settings.farm))}>
-                  <Icon name="sms" size={20} />
-                  문자
-                </a>
+                <SmsButton className="btn btn-sub btn-sm" iconSize={20} phone={o.buyerPhone} body={fillTemplate(settings.smsTemplates.shipped, o, courierById(o.courierId), settings.farm)} copyLabel="문자 복사" />
               </li>
             ))}
           </ul>

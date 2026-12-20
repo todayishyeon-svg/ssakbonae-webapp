@@ -123,3 +123,17 @@ export function moneyInput(v) {
   const n = digits(v).slice(0, 9);
   return n ? won(Number(n)) : '';
 }
+
+/**
+ * 받침에 맞는 조사를 붙인다: josa('시험택배', '을/를') → '시험택배를', josa('정회원', '으로/로') → '정회원으로'.
+ * 한글이 아닌 글자로 끝나면 '을(를)'처럼 둘 다 적는다.
+ */
+export function josa(word, pair) {
+  const [withJong, noJong] = pair.split('/');
+  const w = String(word ?? '');
+  const code = w.charCodeAt(w.length - 1) - 0xac00;
+  if (!(code >= 0 && code <= 11171)) return `${w}${withJong}(${noJong})`;
+  const jong = code % 28;
+  if (withJong === '으로') return w + (jong === 0 || jong === 8 ? '로' : '으로'); // ㄹ받침은 '로'
+  return w + (jong ? withJong : noJong);
+}

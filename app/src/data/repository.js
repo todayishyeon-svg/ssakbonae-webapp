@@ -7,6 +7,9 @@
 //   update(col, id, patch)              고치기 (updatedAt 자동)
 //   remove(col, id)                     지우기
 //   subscribe(query, onData, onError)   실시간 구독 → 해제 함수
+//   count(query)                        개수만 서버에서 센다 (온라인 필요)
+//   batchWrite(ops)                     여러 쓰기를 한 번에 (writeBatch, 500건씩)
+//   subscribeProfile / updateProfile    users/{uid} 문서 (농가 정보, 글씨 크기, 문자 템플릿)
 //
 // query는 컬렉션 이름('orders') 또는
 //   { col: 'orders', where: [['shipStatus', '==', 'unsent']], orderBy: [['orderDate', 'desc']], limit: 50 }
@@ -16,6 +19,7 @@
 import {
   collection,
   deleteDoc,
+  getCountFromServer,
   doc,
   getDoc,
   getDocs,
@@ -27,6 +31,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase.js';
 
@@ -122,6 +127,58 @@ export function subscribe(q, onData, onError) {
   return onSnapshot(
     ref,
     (snap) => onData(snap.docs.map(toRow), { fromCache: snap.metadata.fromCache, hasPendingWrites: snap.metadata.hasPendingWrites }),
+    (error) => onError?.(error),
+  );
+}
+
+/** 조건에 맞는 문서 개수 (예: 이 택배사로 보낸 주문 수) */
+export async function count(q) {
+  const snap = await getCountFromServer(toQuery(q));
+  return snap.data().count;
+}
+
+const BATCH_LIMIT = 500;
+
+/**
+ * 여러 쓰기를 writeBatch로 한 번에. ops: [{ type: 'set'|'update'|'delete', col, id, data }]
+ * set은 createdAt·updatedAt, update는 updatedAt을 넣는다. 500건이 넘으면 500건씩 나눠 차례로 저장한다.
+ * 그래서 "옮긴 뒤 지우기"처럼 순서가 있는 일은 지우기를 맨 끝에 둔다.
+ */
+export async function batchWrite(ops) {
+  const now = serverTimestamp();
+  const refs = ops.map((op) => (op.type === 'set' && !op.id ? doc(colRef(op.col)) : docRef(op.col, op.id)));
+  // 나눠진 묶음은 차례로 저장한다: 앞 묶음이 실패하면 뒤 묶음(예: 맨 끝의 삭제)은 실행하지 않는다
+  for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
+    const batch = writeBatch(db);
+    ops.slice(i, i + BATCH_LIMIT).forEach((op, k) => {
+      const ref = refs[i + k];
+      if (op.type === 'set') batch.set(ref, { ...clean(op.data), createdAt: now, updatedAt: now });
+      else if (op.type === 'update') batch.update(ref, { ...clean(op.data), updatedAt: now });
+      else if (op.type === 'delete') batch.delete(ref);
+      else throw new RepoError('invalid-argument', `모르는 쓰기 종류예요: ${op.type}`);
+    });
+    await settle(batch.commit());
+  }
+  return refs.map((ref) => ref.id);
+}
+
+/* ---- users/{uid} 문서: 농가 정보(farmName, ownerPhone, address), fontScale, smsTemplates ---- */
+const profileRef = () => doc(db, 'users', currentUid());
+
+export async function getProfile() {
+  const snap = await getDoc(profileRef());
+  return snap.exists() ? snap.data() : null;
+}
+
+/** 고칠 필드만 넣는다 (merge). smsTemplates 같은 묶음도 보낸 칸만 바뀌고 나머지 칸은 남는다 */
+export async function updateProfile(patch) {
+  await settle(setDoc(profileRef(), { ...clean(patch), updatedAt: serverTimestamp() }, { merge: true }));
+}
+
+export function subscribeProfile(onData, onError) {
+  return onSnapshot(
+    profileRef(),
+    (snap) => onData(snap.exists() ? snap.data() : null, { fromCache: snap.metadata.fromCache }),
     (error) => onError?.(error),
   );
 }

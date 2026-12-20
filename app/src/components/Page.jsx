@@ -17,7 +17,6 @@ export default function Page({ title, back, backMobileOnly, home, actions, mobil
   const bp = useBreakpoint();
   const goBack = useBack(typeof back === 'string' ? back : '/');
   const { settings } = useData();
-  const zoom = settings.fontScale && settings.fontScale !== 1 ? { zoom: settings.fontScale } : undefined;
 
   if (bp === 'mobile') {
     return (
@@ -44,16 +43,14 @@ export default function Page({ title, back, backMobileOnly, home, actions, mobil
           )}
           {mobileActions}
         </header>
-        <div style={zoom}>
-          <div className={`page ${bodyClass}`}>{children}</div>
-          {footer && <div className="sticky-foot">{footer}</div>}
-        </div>
+        <div className={`page ${bodyClass}`}>{children}</div>
+        {footer && <div className="sticky-foot">{footer}</div>}
       </>
     );
   }
 
   return (
-    <div style={zoom}>
+    <>
       <div className="w-titlebar">
         {back && !backMobileOnly && (
           <button type="button" className="btn btn-quiet btn-sm" onClick={goBack}>
@@ -74,6 +71,6 @@ export default function Page({ title, back, backMobileOnly, home, actions, mobil
         {children}
         {footer && <div className="stack-sm" style={{ marginTop: 8 }}>{footer}</div>}
       </div>
-    </div>
+    </>
   );
 }

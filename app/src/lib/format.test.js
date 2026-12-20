@@ -67,3 +67,14 @@ describe('firebaseErrors.toKoreanMessage', () => {
     expect(toKoreanMessage(new Error('저장할 수 없어요'))).toBe('저장할 수 없어요');
   });
 });
+
+import { josa } from './format.js';
+describe('josa', () => {
+  it('받침에 맞는 조사', () => {
+    expect(josa('시험택배', '을/를')).toBe('시험택배를');
+    expect(josa('로젠택배', '은/는')).toBe('로젠택배는');
+    expect(josa('CJ대한통운', '을/를')).toBe('CJ대한통운을');
+    expect(josa('정회원', '으로/로')).toBe('정회원으로');
+    expect(josa('VIP', '을/를')).toBe('VIP을(를)');
+  });
+});

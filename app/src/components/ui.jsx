@@ -1,7 +1,8 @@
 import { useId } from 'react';
 import Icon from './Icon.jsx';
 import { Field } from './TextField.jsx';
-import { smsHref, telHref } from '../lib/sms.js';
+import { canOpenSms, sendSms, smsHref, telHref } from '../lib/sms.js';
+import { useToast } from './Toast.jsx';
 import { won } from '../lib/format.js';
 
 // 공통 부품은 각자 파일에 있다. 예전 import 경로(./ui.jsx)도 그대로 쓸 수 있게 다시 내보낸다.
@@ -75,6 +76,7 @@ export function NoMatch({ title, onReset }) {
 
 /** 전화 · 문자 둥근 버튼 (CUS-06) */
 export function CallSmsButtons({ phone, body }) {
+  const toast = useToast();
   return (
     <div className="rbtns">
       <a className="rbtn" href={telHref(phone)}>
@@ -83,12 +85,21 @@ export function CallSmsButtons({ phone, body }) {
         </span>
         전화
       </a>
-      <a className="rbtn sms" href={smsHref(phone, body)}>
-        <span className="c">
-          <Icon name="sms" size={24} />
-        </span>
-        문자
-      </a>
+      {canOpenSms() ? (
+        <a className="rbtn sms" href={smsHref(phone, body)}>
+          <span className="c">
+            <Icon name="sms" size={24} />
+          </span>
+          문자
+        </a>
+      ) : (
+        <button type="button" className="rbtn sms" onClick={() => sendSms(phone, body, (msg) => toast.info(msg))}>
+          <span className="c">
+            <Icon name="copy" size={24} />
+          </span>
+          {body ? '문자 복사' : '연락처 복사'}
+        </button>
+      )}
     </div>
   );
 }

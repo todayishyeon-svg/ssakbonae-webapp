@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useMatches, useNavigate, useLocation } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import OfflineBanner from '../components/OfflineBanner.jsx';
@@ -6,6 +6,7 @@ import { useBreakpoint } from '../lib/useBreakpoint.js';
 import { useData } from '../data/DataContext.jsx';
 import { useAuth } from '../app/AuthProvider.jsx';
 import { kDate, todayStr } from '../lib/format.js';
+import { applyFontScale, useProfile } from '../lib/useProfile.js';
 
 function useRouteHandle() {
   const matches = useMatches();
@@ -20,11 +21,22 @@ const TABS = [
   { to: '/more', icon: 'more', label: '더보기', key: 'more' },
 ];
 
+/** 설정의 글씨 크기를 html font-size에 적용한다. 로그아웃해서 앱 틀이 사라지면 원래 크기로 */
+function FontScaleSync() {
+  const { profile } = useProfile();
+  useEffect(() => {
+    applyFontScale(profile.fontScale);
+    return () => applyFontScale(1);
+  }, [profile.fontScale]);
+  return null;
+}
+
 /** 화면 폭에 맞는 레이아웃을 고른다: 모바일 0~767 · 태블릿 768~1279 · PC 1280~ (PRD 5-1) */
 export default function AppLayout() {
   const bp = useBreakpoint();
   return (
     <>
+      <FontScaleSync />
       <OfflineBanner />
       {bp === 'desktop' ? <DesktopLayout /> : bp === 'tablet' ? <TabletLayout /> : <MobileLayout />}
     </>

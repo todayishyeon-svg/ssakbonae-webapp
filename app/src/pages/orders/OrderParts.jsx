@@ -9,7 +9,8 @@ import { DATE_CHIPS, STATUS_TABS } from '../../features/orders/useOrderList.js';
 import { digits, kDate, shortDate, won } from '../../lib/format.js';
 import { isShipped, orderSummary, payerOf, receiverAddress, sourceLabel } from '../../lib/orders.js';
 import { phoneFmt } from '../../lib/phone.js';
-import { fillTemplate, smsHref, telHref } from '../../lib/sms.js';
+import { fillTemplate, telHref } from '../../lib/sms.js';
+import SmsButton from '../../components/SmsButton.jsx';
 import { isValidTrackingNo, openTracking } from '../../lib/tracking.js';
 
 export function SourceTag({ o }) {
@@ -190,10 +191,7 @@ export function OrderDetail({ o, onDeleted }) {
             <Icon name="phone" size={22} />
             전화
           </a>
-          <a className="btn btn-sub" href={smsHref(o.receiverPhone)}>
-            <Icon name="sms" size={22} />
-            문자
-          </a>
+          <SmsButton phone={o.receiverPhone} copyLabel="연락처 복사" />
         </div>
       </section>
 
@@ -234,10 +232,9 @@ export function OrderDetail({ o, onDeleted }) {
           </span>
         </div>
         {!o.paid && (
-          <a className="btn btn-quiet btn-block" href={smsHref(o.buyerPhone, fillTemplate(settings.smsTemplates.payment, o, courier, settings.farm))}>
-            <Icon name="sms" size={22} />
+          <SmsButton className="btn btn-quiet btn-block" phone={o.buyerPhone} body={fillTemplate(settings.smsTemplates.payment, o, courier, settings.farm)} copyLabel="입금 안내 문자 내용 복사">
             입금 안내 문자 보내기
-          </a>
+          </SmsButton>
         )}
       </section>
 
@@ -288,10 +285,9 @@ export function OrderDetail({ o, onDeleted }) {
                 <Icon name="link" size={22} />
                 배송조회
               </button>
-              <a className="btn btn-sub" href={smsHref(o.buyerPhone, fillTemplate(settings.smsTemplates.shipped, o, courier, settings.farm))}>
-                <Icon name="sms" size={22} />
+              <SmsButton phone={o.buyerPhone} body={fillTemplate(settings.smsTemplates.shipped, o, courier, settings.farm)} copyLabel="발송 안내 문자 내용 복사">
                 발송 안내 문자 보내기
-              </a>
+              </SmsButton>
             </div>
           </>
         )}

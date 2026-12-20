@@ -24,16 +24,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태 (2026-12-20)
 
-`app/`에 시안을 옮긴 React 앱이 있다. 16개 화면은 모두 있지만 저장소가 아직 비어 있다.
+`app/`에 시안을 옮긴 React 앱이 있다. 16개 화면은 모두 있다. 설정 화면(S13 설정·회원등급·문자 템플릿, S16 택배사)만 Firestore에 연결됐고, 나머지는 아직 빈 저장소(pendingStore)를 쓴다.
 
 - **저장소:** 두 갈래가 있다.
   - `data/repository.js`: 진짜 Firestore 계층이다. 로그인한 uid의 `users/{uid}/{customers|products|orders|grades|couriers}`만 다룬다.
-    - 함수: `listOnce(query)`, `get(col,id)`, `add(col,data)`(id 반환, createdAt·updatedAt 서버 시각), `update(col,id,patch)`(updatedAt), `remove(col,id)`, `subscribe(query,onData,onError)`.
+    - 함수: `listOnce(query)`, `get(col,id)`, `add(col,data)`(id 반환, createdAt·updatedAt 서버 시각), `update(col,id,patch)`(updatedAt), `remove(col,id)`, `subscribe(query,onData,onError)`, `count(query)`(서버에서 개수, 온라인 필요), `batchWrite([{type:'set'|'update'|'delete', col, id, data}])`(500건씩 차례로 commit, 지우기는 맨 끝에), `getProfile`·`updateProfile(patch)`(merge)·`subscribeProfile`(users/{uid} 문서).
     - query는 `'orders'` 또는 `{col, where:[[f,op,v]], orderBy:[[f,'desc']], limit}`이다.
     - 로그인 전이면 요청하지 않고 code `unauthenticated` 오류를 낸다. 다섯 컬렉션 밖이면 `invalid-argument`다.
     - 오프라인이면 쓰기는 서버 응답을 기다리지 않는다. 나중에 거절되면 `ssakbonae:sync-error` 이벤트가 오고, `Feedback.jsx`가 토스트로 보여 준다.
   - `data/pendingStore.js`: 지금 화면들(`DataContext.jsx`)이 쓰는 임시 껍데기다. 읽으면 빈 목록, 저장하면 한국어 오류를 준다. 화면을 repository.js로 옮기면 지운다.
 - **화면에서 쓰는 도구:**
+  - `lib/useProfile.js`: `useProfile()` → `{profile:{farmName, ownerPhone, address, fontScale, smsTemplates}, loading, error, retry}`(빈 칸은 기본값). 글씨 크기는 `applyFontScale()`이 html font-size를 바꾸고, `AppLayout`의 `FontScaleSync`가 로그인 동안 적용한다.
+  - `components/SmsButton.jsx`: 휴대폰은 `sms:` 링크, PC는 "문자 내용 복사" 버튼(`lib/sms.js`의 `canOpenSms`·`sendSms`).
+  - 조사는 `lib/format.js`의 `josa(word, '을/를')`로 붙인다.
   - `lib/useCollection.js`: `useCollection(query)` → `{data, loading, error, fromCache, retry}`. 오류가 나면 `components/ErrorBanner.jsx`(빨간 띠 + [다시 불러오기])를 보여 준다.
   - `lib/useFirestoreAction.js`: `run(task, {success})` → `{ok}`, 그리고 `busy`. 성공·실패·오프라인 토스트를 띄우고 두 번 눌러도 한 번만 실행한다. 실패해도 입력값은 건드리지 않는다.
   - `components/OfflineBanner.jsx`(`AppLayout`에 있음): 끊기면 맨 위에 고정 띠를 띄운다. 띠 높이는 `--offline-h`로 알려 머리글을 아래로 민다.
@@ -55,7 +58,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run build`, `npm run preview`
 - `npm test`: Vitest. 테스트 하나만 돌리려면 `npx vitest run -t "주문번호로 묶고"`.
   - `src/lib/lib.test.js`: 카페24 파싱, 송장 CSV, 연락처, 날짜, 집계, 문자, 배송조회
-  - `src/lib/format.test.js`: format.js, toKoreanMessage
+  - `src/lib/format.test.js`: format.js, toKoreanMessage, josa
+  - `src/lib/sms.test.js`: 치환어 채우기, PC 복사, 택배사 주소 검사
   - `rules-test/`는 에뮬레이터가 없으면 건너뛴다.
 - `npm run test:rules`: Firestore 에뮬레이터를 켜서 `rules-test/`(보안 규칙 + repository.js)를 돌린다. 데모 프로젝트 `demo-ssakbonae`를 쓰고, 두 파일은 차례로 돈다.
   - `npx firebase-tools@14`를 받아 쓴다(최신 16은 Java 25 이상이 필요하고, 이 PC는 Java 21이다).

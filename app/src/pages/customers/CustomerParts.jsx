@@ -8,7 +8,8 @@ import { downloadCsv } from '../../lib/csv.js';
 import { compactDate, daysBetween, kDate, todayStr, won } from '../../lib/format.js';
 import { isShipped, orderSummary, sortOrders } from '../../lib/orders.js';
 import { phoneFmt } from '../../lib/phone.js';
-import { smsHref, telHref } from '../../lib/sms.js';
+import { telHref } from '../../lib/sms.js';
+import SmsButton from '../../components/SmsButton.jsx';
 
 export function gradeName(grades, id) {
   return grades.find((g) => g.id === id)?.name || '등급 없음';
@@ -99,10 +100,7 @@ export function CustomerDetail({ c }) {
             <Icon name="phone" size={22} />
             전화
           </a>
-          <a className="btn btn-sub" href={smsHref(c.phone)}>
-            <Icon name="sms" size={22} />
-            문자
-          </a>
+          <SmsButton phone={c.phone} copyLabel="연락처 복사" />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(8.25rem, 1fr))', gap: 8 }}>
           <div style={tile}>

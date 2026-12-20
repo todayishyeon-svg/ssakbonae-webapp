@@ -110,4 +110,50 @@ describe.skipIf(!hasEmulator)('repository.js (에뮬레이터)', () => {
     await expect(repo.update('products', 'a/b', { x: 1 })).rejects.toMatchObject({ code: 'invalid-argument' });
     await expect(repo.remove('products', undefined)).rejects.toMatchObject({ code: 'invalid-argument' });
   });
+  it('batchWrite: 등급을 지우기 전에 고객을 옮기는 일을 한 번에 한다', async () => {
+    await repo.batchWrite([
+      { type: 'set', col: 'grades', id: 'g-old', data: { name: '옛등급', order: 2 } },
+      { type: 'set', col: 'grades', id: 'g-basic', data: { name: '일반회원', order: 1, isDefault: true } },
+      { type: 'set', col: 'customers', id: 'c1', data: { name: '김영희', phoneDigits: '01012345678', gradeId: 'g-old' } },
+      { type: 'set', col: 'customers', id: 'c2', data: { name: '박철수', phoneDigits: '01098765432', gradeId: 'g-old' } },
+    ]);
+    await repo.batchWrite([
+      { type: 'update', col: 'customers', id: 'c1', data: { gradeId: 'g-basic' } },
+      { type: 'update', col: 'customers', id: 'c2', data: { gradeId: 'g-basic' } },
+      { type: 'delete', col: 'grades', id: 'g-old' },
+    ]);
+    expect(await repo.get('grades', 'g-old')).toBeNull();
+    const moved = await repo.listOnce({ col: 'customers', where: [['gradeId', '==', 'g-basic']] });
+    expect(moved.map((c) => c.id).sort()).toEqual(['c1', 'c2']);
+    expect(typeof moved[0].updatedAt.toMillis).toBe('function');
+  });
+
+  it('batchWrite: 하나라도 규칙에 걸리면 전부 저장하지 않는다', async () => {
+    await repo.add('grades', { name: '남을 등급' });
+    await expect(
+      repo.batchWrite([
+        { type: 'set', col: 'grades', data: { name: '새 등급' } },
+        { type: 'set', col: 'customers', data: { name: '연락처틀림', phoneDigits: '123' } },
+      ]),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+    expect((await repo.listOnce('grades')).map((g) => g.name)).toEqual(['남을 등급']);
+  });
+
+  it('count: 이 택배사로 보낸 주문 수', async () => {
+    const order = (courierId) => ({ shipStatus: 'sent', totalAmount: 1000, courierId });
+    await repo.batchWrite([order('cr-cj'), order('cr-cj'), order('cr-hanjin')].map((data) => ({ type: 'set', col: 'orders', data })));
+    expect(await repo.count({ col: 'orders', where: [['courierId', '==', 'cr-cj']] })).toBe(2);
+    expect(await repo.count({ col: 'orders', where: [['courierId', '==', 'cr-logen']] })).toBe(0);
+  });
+
+  it('updateProfile·getProfile·subscribeProfile: users/{uid} 문서의 고친 칸만 바꾼다', async () => {
+    await repo.updateProfile({ farmName: '햇살농원', fontScale: 1, smsTemplates: { shipped: 'A', payment: 'B', thanks: 'C' } });
+    await repo.updateProfile({ fontScale: 1.25, smsTemplates: { payment: 'B2' } });
+    const p = await repo.getProfile();
+    expect(p).toMatchObject({ farmName: '햇살농원', fontScale: 1.25, smsTemplates: { shipped: 'A', payment: 'B2', thanks: 'C' } });
+    const seen = [];
+    const stop = repo.subscribeProfile((d) => seen.push(d?.farmName));
+    await vi.waitFor(() => expect(seen).toContain('햇살농원'));
+    stop();
+  });
 });
