@@ -1,4 +1,5 @@
 // 로그인하지 않으면 /login으로 보내고, 로그인한 뒤 원래 가려던 주소로 돌아온다 (AUTH-04)
+import { useEffect } from 'react';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from './AuthProvider.jsx';
 import Spinner from '../components/Spinner.jsx';
@@ -37,7 +38,7 @@ function SetupError({ error, onRetry, onSignOut }) {
 }
 
 export default function ProtectedRoute({ children }) {
-  const { user, loading, setup, retrySetup, signOut } = useAuth();
+  const { user, loading, setup, retrySetup, signOut, signedOutByUser } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -49,7 +50,7 @@ export default function ProtectedRoute({ children }) {
   }
   if (!user) {
     const next = location.pathname + location.search + location.hash;
-    const to = next === '/' ? '/login' : `/login?next=${encodeURIComponent(next)}`;
+    const to = next === '/' || signedOutByUser ? '/login' : `/login?next=${encodeURIComponent(next)}`;
     return <Navigate to={to} replace />;
   }
   if (setup.status === 'error') return <SetupError error={setup.error} onRetry={retrySetup} onSignOut={signOut} />;
@@ -65,8 +66,12 @@ export default function ProtectedRoute({ children }) {
 
 /** 로그인한 채로 /login에 오면 원래 가려던 주소(없으면 /)로 보낸다 */
 export function GuestOnly({ children }) {
-  const { user, loading } = useAuth();
+  const { user, loading, signedOutByUser, clearSignedOut } = useAuth();
   const [params] = useSearchParams();
+  // 로그인 화면까지 왔으면 '직접 로그아웃' 표시는 할 일을 다 했다
+  useEffect(() => {
+    if (!user && signedOutByUser) clearSignedOut();
+  }, [user, signedOutByUser, clearSignedOut]);
   if (loading) {
     return (
       <Gate>

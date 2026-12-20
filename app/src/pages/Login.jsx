@@ -99,7 +99,7 @@ export default function Login() {
       <main className="login-w">
         <section className="login-intro">
           <div className="login-badge" style={{ width: '10rem', height: '10rem', background: 'var(--color-white)' }}>
-            <img src="/icons/logo-symbol.png" alt="" style={{ width: 112 }} />
+            <img src="/icons/logo-symbol.png" alt="" style={{ width: '7rem' }} />
           </div>
           <h1 style={{ fontSize: '2.5rem', fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1.3 }}>
             오늘 들어온 주문,
@@ -109,22 +109,22 @@ export default function Login() {
           <ul className="stack" style={{ fontSize: '1.25rem', fontWeight: 700 }}>
             <li>
               <span className="ic"><Icon name="orders" size={26} /></span>
-              <span>전화·문자 주문을 한 곳에 모아요<br /><span className="sub" style={{ fontWeight: 600, fontSize: 17 }}>카페24 주문도 파일 하나로 가져와요</span></span>
+              <span>전화·문자 주문을 한 곳에 모아요<br /><span className="sub" style={{ fontWeight: 600, fontSize: '1.0625rem' }}>카페24 주문도 파일 하나로 가져와요</span></span>
             </li>
             <li>
               <span className="ic"><Icon name="truck" size={26} /></span>
-              <span>송장 파일을 버튼 하나로 만들어요<br /><span className="sub" style={{ fontWeight: 600, fontSize: 17 }}>택배사에 바로 올릴 수 있어요</span></span>
+              <span>송장 파일을 버튼 하나로 만들어요<br /><span className="sub" style={{ fontWeight: 600, fontSize: '1.0625rem' }}>택배사에 바로 올릴 수 있어요</span></span>
             </li>
             <li>
               <span className="ic"><Icon name="sms" size={26} /></span>
-              <span>발송 안내 문자를 바로 보내요<br /><span className="sub" style={{ fontWeight: 600, fontSize: 17 }}>운송장번호와 조회 주소가 들어가요</span></span>
+              <span>발송 안내 문자를 바로 보내요<br /><span className="sub" style={{ fontWeight: 600, fontSize: '1.0625rem' }}>운송장번호와 조회 주소가 들어가요</span></span>
             </li>
           </ul>
         </section>
-        <section style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '3rem 4.5rem', gap: '1.5rem', maxWidth: 620 }}>
-          <img src="/icons/logo-wordmark.png" alt="싹보내" style={{ width: 168 }} />
+        <section style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 'clamp(1.5rem, 4vw, 3rem) clamp(1.5rem, 5vw, 4.5rem)', gap: '1.5rem', maxWidth: '38.75rem' }}>
+          <img src="/icons/logo-wordmark.png" alt="싹보내" style={{ width: '10.5rem' }} />
           <h2 style={{ fontSize: '1.875rem', fontWeight: 800, letterSpacing: '-0.03em' }}>반가워요. 시작해 볼까요?</h2>
-          <p className="sub" style={{ fontSize: 19 }}>농가를 위한 고객·주문·송장 관리</p>
+          <p className="sub" style={{ fontSize: '1.1875rem' }}>농가를 위한 고객·주문·송장 관리</p>
           <LoginAction />
           <p className="sub" style={{ fontSize: '1rem', lineHeight: 1.55 }}>
             처음이면 자동으로 가입돼요.
@@ -141,7 +141,7 @@ export default function Login() {
         <div className="login-badge">
           <img src="/icons/logo-symbol.png" alt="" style={{ width: '8rem', height: 'auto' }} />
         </div>
-        <h1 style={{ marginTop: 6 }}>
+        <h1 style={{ marginTop: '0.375rem' }}>
           <img src="/icons/logo-wordmark.png" alt="싹보내" style={{ width: '11rem', display: 'block' }} />
         </h1>
         <p style={{ fontSize: '1.375rem', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.45 }}>
@@ -149,9 +149,9 @@ export default function Login() {
           <br />
           송장까지 한 번에 싹!
         </p>
-        <p className="sub" style={{ fontSize: 17 }}>농가를 위한 고객·주문·송장 관리</p>
+        <p className="sub" style={{ fontSize: '1.0625rem' }}>농가를 위한 고객·주문·송장 관리</p>
       </div>
-      <div className="stack" style={{ gap: 14 }}>
+      <div className="stack" style={{ gap: '0.875rem' }}>
         <LoginAction />
         <p className="sub" style={{ fontSize: '1rem', textAlign: 'center', lineHeight: 1.55 }}>
           처음이면 자동으로 가입돼요.

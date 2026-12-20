@@ -195,7 +195,7 @@ export default function OrderClone() {
             <span className="num" style={{ fontWeight: 700 }}>{feeN ? `${won(feeN)}원` : '무료'}</span>
           </p>
         )}
-        <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderTop: '1.5px solid #DCD8CB', paddingTop: 10 }}>
+        <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderTop: '1.5px solid var(--color-paper-line-3)', paddingTop: '0.625rem' }}>
           <span style={{ fontWeight: 700 }}>총금액</span>
           <span className="num" style={{ fontSize: '1.5rem', fontWeight: 800 }}>{won(total)}원</span>
         </p>

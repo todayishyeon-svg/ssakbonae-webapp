@@ -72,7 +72,7 @@
 .login-m { min-height: 100%; display: flex; flex-direction: column; padding: 3.5rem 1.5rem 2rem; background: var(--color-bg); }
 .login-hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.125rem; text-align: center; }
 .login-badge { width: 11.75rem; height: 11.75rem; border-radius: 50%; background: var(--color-primary-light); display: flex; align-items: center; justify-content: center; }
-.login-w { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.login-w { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 1fr 1fr; }
 .login-intro { background: var(--color-primary-light); display: flex; flex-direction: column; justify-content: center; gap: 1.75rem; padding: 3rem 3.5rem; }
 .login-intro li { display: flex; gap: 0.875rem; align-items: flex-start; }
 .login-intro .ic { width: 3rem; height: 3rem; border-radius: 0.75rem; background: var(--color-white); color: var(--color-primary); display: inline-flex; align-items: center; justify-content: center; flex: none; }

@@ -2,7 +2,7 @@
 //  - users/{uid}: displayName, email, createdAt, smsTemplates
 //  - grades: 일반회원(isDefault), 정회원
 //  - couriers: PRD 7-7의 5곳, CJ대한통운 isDefault
-import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, getDocFromServer, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { DEFAULT_GRADES, DEFAULT_SETTINGS, defaultCouriers } from './defaults.js';
 
@@ -19,7 +19,12 @@ function withTimeout(promise) {
 async function setup(user) {
   const userRef = doc(db, 'users', user.uid);
   const snap = await getDoc(userRef);
-  if (snap.exists()) return false;
+  // 앞서 시간이 넘은 쓰기가 이 기기 캐시에만 남아 있으면, 서버에 정말 있는지 다시 본다
+  if (snap.exists() && !snap.metadata.hasPendingWrites) return false;
+  if (snap.exists()) {
+    const server = await getDocFromServer(userRef);
+    if (server.exists()) return false;
+  }
 
   const batch = writeBatch(db);
   const now = serverTimestamp();

@@ -17,7 +17,15 @@ import { ensureUserSetup } from '../data/userSetup.js';
 import { isSilentAuthError } from '../lib/firebaseErrors.js';
 
 // 설정값이 없으면 auth가 null이다 (App이 안내 화면을 보여 주므로 여기까지 오지 않는다)
-const persistenceReady = auth ? setPersistence(auth, browserLocalPersistence).catch(() => {}) : Promise.resolve();
+// 클릭 뒤 바로 팝업을 열어야 팝업 차단에 덜 걸리므로, 끝났는지 표시해 두고 끝났으면 기다리지 않는다
+let persistenceDone = !auth;
+const persistenceReady = auth
+  ? setPersistence(auth, browserLocalPersistence)
+      .catch(() => {})
+      .finally(() => {
+        persistenceDone = true;
+      })
+  : Promise.resolve();
 
 const Ctx = createContext(null);
 
@@ -27,6 +35,8 @@ export function AuthProvider({ children }) {
   const [authError, setAuthError] = useState(null);
   const [setup, setSetup] = useState({ status: 'idle', error: null });
   const [attempt, setAttempt] = useState(0);
+  // 내 정보에서 직접 로그아웃했으면 다음 로그인 뒤 /me로 돌아가지 않게 한다
+  const [signedOutByUser, setSignedOutByUser] = useState(false);
 
   useEffect(() => {
     // redirect 로그인에서 돌아왔을 때 실패했으면 로그인 화면이 알려 준다
@@ -35,6 +45,7 @@ export function AuthProvider({ children }) {
     });
     return onAuthStateChanged(auth, (u) => {
       setFbUser(u);
+      if (u) setSignedOutByUser(false);
       setLoading(false);
     });
   }, []);
@@ -60,7 +71,7 @@ export function AuthProvider({ children }) {
 
   /** mode: 'popup'(PC) | 'redirect'(모바일·태블릿). 팝업이 막히면 redirect로 다시 한다 */
   const signIn = useCallback(async (mode) => {
-    await persistenceReady;
+    if (!persistenceDone) await persistenceReady;
     if (mode === 'redirect') return signInWithRedirect(auth, googleProvider);
     try {
       return await signInWithPopup(auth, googleProvider);
@@ -70,9 +81,18 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const signOut = useCallback(() => firebaseSignOut(auth), []);
+  const signOut = useCallback(async () => {
+    setSignedOutByUser(true);
+    try {
+      await firebaseSignOut(auth);
+    } catch (e) {
+      setSignedOutByUser(false);
+      throw e;
+    }
+  }, []);
   const retrySetup = useCallback(() => setAttempt((n) => n + 1), []);
   const clearAuthError = useCallback(() => setAuthError(null), []);
+  const clearSignedOut = useCallback(() => setSignedOutByUser(false), []);
 
   const user = useMemo(
     () => (fbUser ? { uid: fbUser.uid, name: fbUser.displayName || '', email: fbUser.email || '', photoURL: fbUser.photoURL || '' } : null),
@@ -80,8 +100,8 @@ export function AuthProvider({ children }) {
   );
 
   const value = useMemo(
-    () => ({ user, loading, signIn, signOut, authError, clearAuthError, setup, retrySetup }),
-    [user, loading, signIn, signOut, authError, clearAuthError, setup, retrySetup],
+    () => ({ user, loading, signIn, signOut, signedOutByUser, clearSignedOut, authError, clearAuthError, setup, retrySetup }),
+    [user, loading, signIn, signOut, signedOutByUser, clearSignedOut, authError, clearAuthError, setup, retrySetup],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

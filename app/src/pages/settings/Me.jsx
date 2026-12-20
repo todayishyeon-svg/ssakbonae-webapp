@@ -28,7 +28,7 @@ export default function Me() {
   return (
     <Page title="내 정보" back="/more" backMobileOnly narrow>
       <section className="card pad" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem', textAlign: 'center' }}>
-        <span className="avatar" style={{ width: '5.5rem', height: '5.5rem', fontSize: 36 }}>{name.slice(0, 1) || '나'}</span>
+        <span className="avatar" style={{ width: '5.5rem', height: '5.5rem', fontSize: '2.25rem' }}>{name.slice(0, 1) || '나'}</span>
         <p className="t-title">{name || '이름 없음'}</p>
         {user?.email && <p className="sub">{user.email}</p>}
         {settings.farm.name && (
@@ -37,7 +37,7 @@ export default function Me() {
             {settings.farm.name}
           </p>
         )}
-        <p className="hint">구글 계정으로 로그인했어요. 내 정보는 나만 볼 수 있어요.</p>
+        <p className="hint">Google 계정으로 로그인했어요. 내 정보는 나만 볼 수 있어요.</p>
       </section>
       <button type="button" className="btn btn-dline btn-block" onClick={onLogout}>
         <Icon name="logout" size={22} />
