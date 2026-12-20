@@ -5,7 +5,7 @@ import { useAuth } from './AuthProvider.jsx';
 import Spinner from '../components/Spinner.jsx';
 import Button from '../components/Button.jsx';
 import Icon from '../components/Icon.jsx';
-import { koreanError } from '../lib/firebaseErrors.js';
+import { toKoreanMessage } from '../lib/firebaseErrors.js';
 
 /** 돌아갈 주소는 이 앱 안의 주소만 받는다 */
 export function safeNext(next) {
@@ -25,7 +25,7 @@ function SetupError({ error, onRetry, onSignOut }) {
           <Icon name="alert" size={32} />
         </span>
         <h1 className="t-title">처음 쓸 준비를 하지 못했어요</h1>
-        <p className="sub">{koreanError(error, '기본 등급과 택배사를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.')}</p>
+        <p className="sub">{toKoreanMessage(error)}</p>
         <Button icon="refresh" block onClick={onRetry}>
           다시 시도
         </Button>

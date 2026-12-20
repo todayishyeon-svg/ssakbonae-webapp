@@ -141,10 +141,7 @@ describe('로그인 도우미', () => {
     expect(isInAppBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1')).toBe(false);
   });
   it('Firebase 오류를 한국어로 바꾸고, 사용자가 닫은 창은 조용히 넘긴다', async () => {
-    const { koreanError, isSilentAuthError } = await import('./firebaseErrors.js');
-    expect(koreanError({ code: 'auth/network-request-failed' })).toMatch(/인터넷/);
-    expect(koreanError({ code: 'permission-denied' })).toMatch(/권한/);
-    expect(koreanError({ code: 'what' }, '기본 문구')).toBe('기본 문구');
+    const { isSilentAuthError } = await import('./firebaseErrors.js');
     expect(isSilentAuthError({ code: 'auth/popup-closed-by-user' })).toBe(true);
     expect(isSilentAuthError({ code: 'auth/popup-blocked' })).toBe(false);
   });

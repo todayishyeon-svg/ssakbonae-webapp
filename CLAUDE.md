@@ -26,23 +26,39 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `app/`에 시안을 옮긴 React 앱이 있다. 16개 화면은 모두 있지만 저장소가 아직 비어 있다.
 
-- **저장소:** localAdapter는 없앴다. `app/src/data/repository.js`는 `firestoreAdapter.js` 하나만 부른다. 이 어댑터는 아직 껍데기라서 읽으면 빈 목록을 주고, 저장하면 한국어 오류를 낸다(`components/Feedback.jsx`가 처리 안 된 오류를 토스트로 보여 준다). 다음 단계에서 `users/{uid}/…` 읽기·쓰기를 채운다.
+- **저장소:** 두 갈래가 있다.
+  - `data/repository.js`: 진짜 Firestore 계층이다. 로그인한 uid의 `users/{uid}/{customers|products|orders|grades|couriers}`만 다룬다.
+    - 함수: `listOnce(query)`, `get(col,id)`, `add(col,data)`(id 반환, createdAt·updatedAt 서버 시각), `update(col,id,patch)`(updatedAt), `remove(col,id)`, `subscribe(query,onData,onError)`.
+    - query는 `'orders'` 또는 `{col, where:[[f,op,v]], orderBy:[[f,'desc']], limit}`이다.
+    - 로그인 전이면 요청하지 않고 code `unauthenticated` 오류를 낸다. 다섯 컬렉션 밖이면 `invalid-argument`다.
+    - 오프라인이면 쓰기는 서버 응답을 기다리지 않는다. 나중에 거절되면 `ssakbonae:sync-error` 이벤트가 오고, `Feedback.jsx`가 토스트로 보여 준다.
+  - `data/pendingStore.js`: 지금 화면들(`DataContext.jsx`)이 쓰는 임시 껍데기다. 읽으면 빈 목록, 저장하면 한국어 오류를 준다. 화면을 repository.js로 옮기면 지운다.
+- **화면에서 쓰는 도구:**
+  - `lib/useCollection.js`: `useCollection(query)` → `{data, loading, error, fromCache, retry}`. 오류가 나면 `components/ErrorBanner.jsx`(빨간 띠 + [다시 불러오기])를 보여 준다.
+  - `lib/useFirestoreAction.js`: `run(task, {success})` → `{ok}`, 그리고 `busy`. 성공·실패·오프라인 토스트를 띄우고 두 번 눌러도 한 번만 실행한다. 실패해도 입력값은 건드리지 않는다.
+  - `components/OfflineBanner.jsx`(`AppLayout`에 있음): 끊기면 맨 위에 고정 띠를 띄운다. 띠 높이는 `--offline-h`로 알려 머리글을 아래로 민다.
 - **로그인:** Google 로그인(Firebase Auth)이 된다.
   - `app/AuthProvider.jsx`: `useAuth()` → `{user:{uid,name,email,photoURL}, loading, signIn(mode), signOut, authError, setup, retrySetup}`. `signIn('popup')`은 PC, `signIn('redirect')`는 모바일·태블릿이고, 팝업이 막히면 redirect로 다시 한다.
   - `app/ProtectedRoute.jsx`: 로그인 전이면 `/login?next=원래주소`로 보낸다. `GuestOnly`는 로그인한 채 `/login`에 오면 `next`(없으면 `/`)로 보낸다.
   - 로그인하면 `data/userSetup.js`의 `ensureUserSetup()`이 `users/{uid}`가 없을 때만 writeBatch 한 번으로 문서·등급 2개(`g-basic` 일반회원 isDefault, `g-regular` 정회원)·택배사 5곳(`cr-cj` 등, CJ isDefault)을 만든다. 15초 안에 끝나지 않거나 실패하면 오류 화면과 [다시 시도]를 보여 준다.
   - 인앱 브라우저(`lib/inAppBrowser.js`)는 로그인 버튼 대신 안내와 [주소 복사]를 보여 준다.
-  - 오류 문구는 `lib/firebaseErrors.js`의 `koreanError()`로 만든다. `popup-closed-by-user`는 알리지 않는다.
+  - 오류 문구는 `lib/firebaseErrors.js`의 `toKoreanMessage(error)`로 만든다(모르는 코드는 "(오류 코드: …)"를 붙인다). `popup-closed-by-user`는 알리지 않는다.
 - **Firebase:** `app/src/firebase.js`가 `.env`의 `VITE_FIREBASE_*` 6개로 초기화하고 `app`, `auth`, `googleProvider`, `db`(persistentLocalCache + 여러 탭)를 내보낸다. 값이 비면 `firebaseConfigError`를 내보내고, `app/App.jsx`가 안내 화면을 보여 준다.
 - **설치만 하고 아직 안 쓰는 패키지:** `dayjs`(날짜는 아직 `lib/format.js`가 직접 계산), `react-daum-postcode`(주소 검색은 아직 `components/AddressSearch.jsx`가 스크립트를 직접 불러옴).
-- **아직 없는 것:** `firestore.rules`, `firestore.indexes.json`, `firebase.json`, PWA 설정.
+- **Firebase 설정 파일(저장소 맨 위):** `firestore.rules`, `firestore.indexes.json`, `firebase.json`(hosting은 `app/dist`, SPA rewrite). 아직 배포하지 않았다.
+- **아직 없는 것:** PWA 설정.
 
 ## 명령어 (`app/`에서 실행)
 
 - `npm install`: `xlsx`는 npm이 아니라 SheetJS CDN tarball에서 받는다.
 - `npm run dev`: Vite 개발 서버, 5173 포트. 설치·.env 만드는 법은 `README.md`. `host: true`라서 같은 와이파이의 휴대폰으로도 열린다. `.env`를 바꾸면 서버를 다시 켜야 한다.
 - `npm run build`, `npm run preview`
-- `npm test`: Vitest. 테스트 하나만 돌리려면 `npx vitest run -t "주문번호로 묶고"`. 테스트는 `src/lib/lib.test.js`에 있다(카페24 파싱, 송장 CSV, 연락처, 날짜, 집계, 문자, 배송조회).
+- `npm test`: Vitest. 테스트 하나만 돌리려면 `npx vitest run -t "주문번호로 묶고"`.
+  - `src/lib/lib.test.js`: 카페24 파싱, 송장 CSV, 연락처, 날짜, 집계, 문자, 배송조회
+  - `src/lib/format.test.js`: format.js, toKoreanMessage
+  - `rules-test/`는 에뮬레이터가 없으면 건너뛴다.
+- `npm run test:rules`: Firestore 에뮬레이터를 켜서 `rules-test/`(보안 규칙 + repository.js)를 돌린다. 데모 프로젝트 `demo-ssakbonae`를 쓰고, 두 파일은 차례로 돈다.
+  - `npx firebase-tools@14`를 받아 쓴다(최신 16은 Java 25 이상이 필요하고, 이 PC는 Java 21이다).
 
 ## 앱 구조 (`app/src`)
 
@@ -82,7 +98,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - 모바일·태블릿은 `signInWithRedirect`, PC는 `signInWithPopup`. `browserLocalPersistence`로 로그인을 유지한다.
   - 카카오톡 같은 인앱 브라우저는 "크롬이나 사파리로 열어 주세요" 안내를 띄운다.
   - 첫 로그인 때 `users/{uid}` 문서, 기본 등급 2개(일반회원, 정회원), 기본 택배사 5곳을 만든다.
-- **오프라인(§7-9):** Firestore `persistentLocalCache`를 쓴다. 입력 중인 주문 폼만 `sessionStorage`에 저장한다.
+- **오프라인(§7-9):** Firestore `persistentLocalCache`를 쓴다. 날짜는 `lib/format.js`의 `todayKST()`·`toKSTDate()`, 금액은 `formatWon()`, 연락처는 `formatPhone()`·`onlyDigits()`, 검색 문자열은 `makeSearchText(...)`를 쓴다. 입력 중인 주문 폼만 `sessionStorage`에 저장한다.
 - **검색(§7-4):** `onSnapshot`으로 구독해 메모리에 두고, 300ms 뒤 브라우저에서 거른다. 연락처는 숫자만 비교한다(`phoneDigits.includes()`). 각 문서에 `searchText`를 미리 만들어 둔다.
 - **주문:**
   - 상품 정보 `items[] = {productId, name, spec, price, qty}`는 주문할 때 복사한다. 상품을 고쳐도 지난 주문은 바뀌지 않는다.

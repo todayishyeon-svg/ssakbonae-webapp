@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useToast } from './Toast.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import { toKoreanMessage } from '../lib/firebaseErrors.js';
+import { SYNC_ERROR_EVENT } from '../data/repository.js';
 
 const Ctx = createContext(null);
 
@@ -28,8 +30,14 @@ export function FeedbackProvider({ children }) {
       const msg = e.reason?.message;
       if (msg && /[가-힣]/.test(msg)) toast.error(msg);
     };
+    // 오프라인에서 먼저 저장해 둔 내용이 연결된 뒤 서버에서 거절되면 알려 준다 (data/repository.js)
+    const onSyncError = (e) => toast.error(`저장해 둔 내용을 올리지 못했어요. ${toKoreanMessage(e.detail)}`);
     window.addEventListener('unhandledrejection', onReject);
-    return () => window.removeEventListener('unhandledrejection', onReject);
+    window.addEventListener(SYNC_ERROR_EVENT, onSyncError);
+    return () => {
+      window.removeEventListener('unhandledrejection', onReject);
+      window.removeEventListener(SYNC_ERROR_EVENT, onSyncError);
+    };
   }, [toast]);
 
   const confirm = useCallback((opts) => new Promise((resolve) => setDialog({ ...opts, resolve })), []);

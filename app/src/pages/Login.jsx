@@ -6,9 +6,7 @@ import { useToast } from '../components/Toast.jsx';
 import { useAuth } from '../app/AuthProvider.jsx';
 import { useBreakpoint } from '../lib/useBreakpoint.js';
 import { isInAppBrowser } from '../lib/inAppBrowser.js';
-import { isSilentAuthError, koreanError } from '../lib/firebaseErrors.js';
-
-const LOGIN_FAILED = '로그인하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+import { isSilentAuthError, toKoreanMessage } from '../lib/firebaseErrors.js';
 
 /** PC는 팝업, 모바일·태블릿은 페이지 이동(redirect)으로 로그인 (AUTH-01) */
 function GoogleButton() {
@@ -21,7 +19,7 @@ function GoogleButton() {
     try {
       await signIn(bp === 'desktop' ? 'popup' : 'redirect');
     } catch (e) {
-      if (!isSilentAuthError(e)) toast.error(koreanError(e, LOGIN_FAILED));
+      if (!isSilentAuthError(e)) toast.error(toKoreanMessage(e));
     } finally {
       setBusy(false);
     }
@@ -86,7 +84,7 @@ function useRedirectError() {
   const toast = useToast();
   useEffect(() => {
     if (!authError) return;
-    toast.error(koreanError(authError, LOGIN_FAILED));
+    toast.error(toKoreanMessage(authError));
     clearAuthError();
   }, [authError, clearAuthError, toast]);
 }

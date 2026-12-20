@@ -1,4 +1,4 @@
-import { digits, won } from './format.js';
+import { digits, makeSearchText, won } from './format.js';
 
 export function goodsAmount(items) {
   return items.reduce((a, x) => a + x.price * x.qty, 0);
@@ -31,8 +31,9 @@ export function sourceLabel(o) {
   return '직접';
 }
 /** 화면 검색용 문자열 (PRD 7-1 searchText) */
-export function makeSearchText(o) {
-  return [o.buyerName, o.receiverName, o.payerName, digits(o.buyerPhone), digits(o.receiverPhone)].join(' ').toLowerCase();
+/** 주문 searchText: 주문자·받는 분·입금자 이름 + 연락처 숫자 */
+export function orderSearchText(o) {
+  return makeSearchText(o.buyerName, o.receiverName, o.payerName, digits(o.buyerPhone), digits(o.receiverPhone));
 }
 
 /** 주문 검색: 이름·입금자명은 글자, 연락처는 숫자 3자리 이상 (CUS-03, ORD-03) */

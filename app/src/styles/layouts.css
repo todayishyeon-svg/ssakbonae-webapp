@@ -1,8 +1,8 @@
 /* 구간별 레이아웃 — 모바일 0~767 / 태블릿 768~1279 / PC 1280~ */
 
 /* ---------- 모바일 ---------- */
-.m-shell { min-height: 100%; }
-.m-header { position: sticky; top: 0; z-index: 10; height: var(--header-h); display: flex; align-items: center; gap: 0.25rem; padding: 0 0.75rem 0 0.5rem; background: var(--color-bg); border-bottom: 1.5px solid var(--color-hair); }
+.m-shell { min-height: 100%; padding-top: var(--offline-h, 0px); }
+.m-header { position: sticky; top: var(--offline-h, 0px); z-index: 10; height: var(--header-h); display: flex; align-items: center; gap: 0.25rem; padding: 0 0.75rem 0 0.5rem; background: var(--color-bg); border-bottom: 1.5px solid var(--color-hair); }
 .m-header h1 { flex: 1; min-width: 0; margin-left: 0.5rem; font-size: 1.375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m-header.has-back h1 { margin-left: 0; }
 .m-header .logo { height: 1.875rem; width: auto; display: block; }
@@ -30,7 +30,7 @@
 .selbar-inline .ghost { background: none; color: var(--color-white); border-color: var(--color-slate-500); }
 
 /* ---------- 태블릿 · PC 공통 ---------- */
-.w-shell { position: fixed; inset: 0; display: flex; }
+.w-shell { position: fixed; inset: var(--offline-h, 0px) 0 0 0; display: flex; }
 .w-body { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
 .w-titlebar { display: flex; align-items: center; gap: 0.75rem; min-height: 4rem; padding: 1rem 1.5rem 0.5rem; flex: none; }
 .w-titlebar h1 { flex: 1; min-width: max-content; font-size: 1.625rem; }
@@ -95,3 +95,12 @@ body:has(.tabbar) .toast { bottom: calc(var(--tabbar-h) + 1rem + env(safe-area-i
 .inapp { display: flex; flex-direction: column; gap: 0.75rem; padding: 1.25rem; border-radius: var(--radius); background: var(--color-amber-50); border: 2px solid var(--color-wait-line); color: var(--color-wait-text); font-size: var(--fs-body); line-height: 1.5; text-align: left; }
 .inapp-t { display: flex; align-items: center; gap: 0.5rem; font-size: 1.25rem; font-weight: 800; color: var(--color-text); }
 .inapp-url { padding: 0.75rem; border-radius: 0.625rem; background: var(--color-white); border: 1px solid var(--color-wait-line); color: var(--color-text); font-size: 1rem; word-break: break-all; user-select: all; -webkit-user-select: all; }
+
+/* 인터넷이 끊겼을 때 맨 위 고정 띠 (OfflineBanner). 높이는 --offline-h로 알려 준다 */
+.offline-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3rem; padding: 0.5rem 1rem; background: var(--color-navy); color: var(--color-white); font-size: var(--fs-body); font-weight: 700; line-height: 1.4; text-align: center; }
+
+/* 불러오기 실패 안내 띠 (ErrorBanner) */
+.err-banner { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding: 0.75rem 0.75rem 0.75rem 1rem; border-radius: var(--radius); background: var(--color-red-50); border: 2px solid var(--color-danger); color: var(--color-red-900); font-size: var(--fs-body); line-height: 1.45; }
+.err-banner-msg { flex: 1 1 15rem; display: flex; gap: 0.5rem; align-items: flex-start; }
+.err-banner-msg svg { flex: none; margin-top: 0.125rem; color: var(--color-danger); }
+.err-banner .btn { background: var(--color-white); }

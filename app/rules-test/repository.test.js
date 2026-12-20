@@ -1,0 +1,110 @@
+// data/repository.js를 Firestore 에뮬레이터 + firestore.rules 위에서 실제로 돌려 본다: npm run test:rules
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+
+const hasEmulator = !!process.env.FIRESTORE_EMULATOR_HOST;
+
+// firebase.js 대신: 로그인한 사람(auth.currentUser)과 에뮬레이터에 붙은 db
+const fake = vi.hoisted(() => ({ auth: { currentUser: null }, db: null }));
+vi.mock('../src/firebase.js', () => fake);
+
+describe.skipIf(!hasEmulator)('repository.js (에뮬레이터)', () => {
+  let env;
+  let repo;
+
+  beforeAll(async () => {
+    env = await initializeTestEnvironment({
+      projectId: 'demo-ssakbonae',
+      firestore: { rules: readFileSync(resolve(__dirname, '../../firestore.rules'), 'utf8') },
+    });
+    fake.db = env.authenticatedContext('me').firestore();
+    repo = await import('../src/data/repository.js');
+  });
+  beforeEach(async () => {
+    await env.clearFirestore();
+    fake.auth.currentUser = { uid: 'me' };
+  });
+  afterAll(async () => env?.cleanup());
+
+  it('add → get: createdAt·updatedAt을 서버 시각으로 넣고 users/{uid}/products에 저장한다', async () => {
+    const id = await repo.add('products', { name: '사과 5kg', price: 30000, id: 'ignored', createdAt: 'x' });
+    const row = await repo.get('products', id);
+    expect(row).toMatchObject({ id, name: '사과 5kg', price: 30000 });
+    expect(typeof row.createdAt.toMillis).toBe('function');
+    expect(row.updatedAt.toMillis()).toBe(row.createdAt.toMillis());
+  });
+
+  it('update는 updatedAt만 새로 하고 createdAt은 그대로 둔다', async () => {
+    const id = await repo.add('products', { name: '배', price: 20000 });
+    const before = await repo.get('products', id);
+    await new Promise((r) => setTimeout(r, 20));
+    await repo.update('products', id, { price: 25000, createdAt: 'x' });
+    const after = await repo.get('products', id);
+    expect(after.price).toBe(25000);
+    expect(after.createdAt.toMillis()).toBe(before.createdAt.toMillis());
+    expect(after.updatedAt.toMillis()).toBeGreaterThan(before.updatedAt.toMillis());
+  });
+
+  it('listOnce: where·orderBy·limit', async () => {
+    await repo.add('products', { name: 'A', price: 3000, active: true });
+    await repo.add('products', { name: 'B', price: 1000, active: true });
+    await repo.add('products', { name: 'C', price: 2000, active: false });
+    const rows = await repo.listOnce({ col: 'products', where: [['active', '==', true]], orderBy: [['price', 'asc']] });
+    expect(rows.map((r) => r.name)).toEqual(['B', 'A']);
+    const one = await repo.listOnce({ col: 'products', orderBy: [['price', 'desc']], limit: 1 });
+    expect(one.map((r) => r.name)).toEqual(['A']);
+    expect(await repo.listOnce('products')).toHaveLength(3);
+  });
+
+  it('remove → get은 null', async () => {
+    const id = await repo.add('grades', { name: '정회원', order: 0 });
+    await repo.remove('grades', id);
+    expect(await repo.get('grades', id)).toBeNull();
+  });
+
+  it('subscribe: 바뀔 때마다 새 목록을 받고, 해제 함수를 돌려준다', async () => {
+    const seen = [];
+    let resolveTwo;
+    const two = new Promise((r) => (resolveTwo = r));
+    const off = repo.subscribe({ col: 'couriers', orderBy: [['order', 'asc']] }, (rows) => {
+      seen.push(rows.map((r) => r.name));
+      if (rows.length === 2) resolveTwo();
+    });
+    await repo.add('couriers', { name: 'CJ대한통운', order: 0 });
+    await repo.add('couriers', { name: '우체국택배', order: 1 });
+    await two;
+    off();
+    expect(seen.length).toBeGreaterThanOrEqual(2); // 처음 목록 + 바뀐 목록
+    expect(seen.at(-1)).toEqual(['CJ대한통운', '우체국택배']);
+  });
+
+  it('보안 규칙에 걸리면 permission-denied 오류를 그대로 돌려준다 (고객 연락처 형식)', async () => {
+    await expect(repo.add('customers', { name: '김영희', phoneDigits: '010-1234' })).rejects.toMatchObject({ code: 'permission-denied' });
+    const id = await repo.add('customers', { name: '김영희', phoneDigits: '01012345678' });
+    expect(await repo.get('customers', id)).toMatchObject({ name: '김영희' });
+  });
+
+  it('subscribe의 onError로 권한 오류가 온다', async () => {
+    fake.auth.currentUser = { uid: 'someone-else' }; // 다른 사람 경로를 구독하면 거절된다
+    const err = await new Promise((resolveErr) => {
+      repo.subscribe('orders', () => {}, resolveErr);
+    });
+    expect(err.code).toBe('permission-denied');
+  });
+
+  it('로그인하지 않았으면 요청하지 않고 unauthenticated 오류를 던진다', async () => {
+    fake.auth.currentUser = null;
+    await expect(repo.listOnce('orders')).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(repo.get('orders', 'x')).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(repo.add('orders', {})).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(repo.update('orders', 'x', {})).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(repo.remove('orders', 'x')).rejects.toMatchObject({ code: 'unauthenticated' });
+    expect(() => repo.subscribe('orders', () => {})).toThrow(expect.objectContaining({ code: 'unauthenticated' }));
+  });
+
+  it('정해진 5개 말고 다른 컬렉션은 invalid-argument', async () => {
+    await expect(repo.add('notes', { a: 1 })).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+});

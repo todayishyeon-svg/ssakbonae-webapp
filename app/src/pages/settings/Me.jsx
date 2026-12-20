@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../app/AuthProvider.jsx';
-import { koreanError } from '../../lib/firebaseErrors.js';
+import { toKoreanMessage } from '../../lib/firebaseErrors.js';
 import { useData } from '../../data/DataContext.jsx';
 import { useFeedback } from '../../components/Feedback.jsx';
 
@@ -21,7 +21,7 @@ export default function Me() {
       await signOut();
       navigate('/login', { replace: true });
     } catch (e) {
-      toast.error(koreanError(e, '로그아웃하지 못했어요. 잠시 뒤 다시 눌러 주세요.'));
+      toast.error(toKoreanMessage(e));
     }
   };
 

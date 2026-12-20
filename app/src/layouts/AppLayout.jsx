@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useMatches, useNavigate, useLocation } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
+import OfflineBanner from '../components/OfflineBanner.jsx';
 import { useBreakpoint } from '../lib/useBreakpoint.js';
 import { useData } from '../data/DataContext.jsx';
 import { useAuth } from '../app/AuthProvider.jsx';
@@ -22,9 +23,12 @@ const TABS = [
 /** 화면 폭에 맞는 레이아웃을 고른다: 모바일 0~767 · 태블릿 768~1279 · PC 1280~ (PRD 5-1) */
 export default function AppLayout() {
   const bp = useBreakpoint();
-  if (bp === 'desktop') return <DesktopLayout />;
-  if (bp === 'tablet') return <TabletLayout />;
-  return <MobileLayout />;
+  return (
+    <>
+      <OfflineBanner />
+      {bp === 'desktop' ? <DesktopLayout /> : bp === 'tablet' ? <TabletLayout /> : <MobileLayout />}
+    </>
+  );
 }
 
 /** 오른쪽 아래 떠 있는 큰 버튼 */

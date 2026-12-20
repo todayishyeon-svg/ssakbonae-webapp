@@ -1,3 +1,7 @@
 node_modules
 .env
 .env.local
+
+# Firebase 에뮬레이터·CLI가 만드는 파일
+*-debug.log
+.firebase/

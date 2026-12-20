@@ -1,0 +1,41 @@
+rules_version = '2';
+
+// 싹보내 Firestore 보안 규칙 (PRD 7-1, 7-2)
+// - 로그인한 본인만 users/{uid}와 그 아래 5개 컬렉션을 읽고 쓴다.
+// - 고객은 이름·연락처(숫자만), 주문은 발송 상태·총액(원 단위 정수)을 한 번 더 검사한다.
+// - 여기에 적지 않은 경로(다른 사람의 데이터, 다른 컬렉션, 더 깊은 경로)는 모두 거부된다.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validCustomer(d) {
+      return d.name is string && d.name.size() > 0
+        && d.phoneDigits is string && d.phoneDigits.matches('^0[0-9]{8,10}$');
+    }
+
+    function validOrder(d) {
+      return d.shipStatus in ['unsent', 'sent']
+        && d.totalAmount is int && d.totalAmount >= 0;
+    }
+
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      match /customers/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validCustomer(request.resource.data);
+      }
+
+      match /orders/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validOrder(request.resource.data);
+      }
+
+      match /{col}/{id} {
+        allow read, write: if isOwner(uid) && col in ['products', 'grades', 'couriers'];
+      }
+    }
+  }
+}

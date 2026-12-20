@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { repo, SETTINGS_ID } from './repository.js';
+// 화면들은 아직 임시 저장소를 쓴다. 다음 단계에서 repository.js(Firestore)로 옮긴다.
+import { repo, SETTINGS_ID } from './pendingStore.js';
 import { DEFAULT_SETTINGS } from './defaults.js';
 import { customerStats } from '../lib/stats.js';
 import { digits, todayStr } from '../lib/format.js';
-import { calcTotal, makeSearchText } from '../lib/orders.js';
+import { calcTotal, orderSearchText } from '../lib/orders.js';
 
 const DataCtx = createContext(null);
 
@@ -40,7 +41,7 @@ export function DataProvider({ children }) {
     const courierById = (id) => couriers.find((c) => c.id === id);
     const defaultCourier = courierById(settings.defaultCourierId) || couriers.find((c) => c.isDefault && c.active) || couriers.find((c) => c.active);
 
-    const withSearch = (o) => ({ ...o, searchText: makeSearchText(o) });
+    const withSearch = (o) => ({ ...o, searchText: orderSearchText(o) });
 
     const actions = {
       /* ---- 설정 ---- */
