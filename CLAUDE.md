@@ -2,87 +2,111 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Project status
+# 싹보내 개발 규칙
+- 제품: 50~60대 농가용 고객·상품·주문·송장 관리 반응형 웹앱. 요구사항은 docs/PRD.md가 기준이다.
+- 스택: React 18 + Vite(JavaScript), react-router-dom v6, Firebase(Auth, Firestore, Hosting). Firebase Storage는 쓰지 않는다.
+- 데이터는 Firestore에만 저장한다. localStorage에 업무 데이터(고객·상품·주문 등)를 저장하지 않는다. 입력 중인 폼 임시 저장만 sessionStorage를 허용한다.
+- Firebase 설정값은 .env의 VITE_FIREBASE_* 로만 읽는다. 실제 키를 코드나 커밋에 넣지 않는다. .env는 .gitignore에 넣고 .env.example을 유지한다.
+- Firebase 초기화는 src/firebase.js 한 곳에서만 하고 다른 파일은 여기서 import한다.
+- 모든 데이터는 users/{uid} 아래에 저장하고, 로그인한 본인만 읽기·쓰기 한다(화면 보호 + Firestore 보안 규칙 둘 다).
+- Firestore 읽기·쓰기는 src/data/ 의 함수로만 한다. 화면 컴포넌트에서 firebase/firestore를 직접 부르지 않는다.
+- Firestore 요청이 실패하면 반드시 한국어 오류 메시지를 사용자에게 보여 준다(src/lib/firebaseErrors.js).
+- UI: 본문 18px 이상, 버튼·체크 영역 최소 56px, 아이콘에는 한글 이름을 함께, 영어 용어 대신 쉬운 한국어, "~해요" 말투. 색·크기는 src/styles/tokens.css 변수만 쓴다.
+- 반응형 구간: 모바일 0~767px, 태블릿 768~1279px, PC 1280px 이상.
+- 날짜는 한국 시간(Asia/Seoul) 기준, 금액은 원 단위 정수.
+- 작업 방식: 단계마다 먼저 계획을 짧게 말하고, 끝나면 바뀐 파일 목록과 직접 확인할 방법을 알려 준다. 요청하지 않은 기능은 만들지 않는다. 각 단계 끝에 git commit을 한다.
 
-싹보내 (SsakBonae) is a responsive PWA that lets a single 50–60-year-old farm owner manage customers, products, orders and shipping labels from a phone. The repo has:
+## 규칙을 읽는 법
 
-- `PRD/싹보내 (SsakBonae) PRD.md`: the full spec. Read the relevant section before building any feature. It defines 59 requirements with IDs (AUTH, CUS, GRD, PRD, ORD, C24, SHP, DSH, CRR) and 16 screens (S01–S16), marked P0 (first release) or P1 (within 2 weeks after release).
-- `image/log/`: confirmed logo assets (wordmark, box-symbol logo) and cover images.
-- `app/`: the React app, built from the Claude Design canvas (artifact `089daaa1-25c4-4245-931e-e1bcd925ad59`: mobile 390, tablet 820 and desktop 1440 prototypes). The visual source of truth is that design. Where it differs from the PRD, the design wins; for example, primary buttons are black, not green.
-- `design/data/sample-cafe24-orders.csv`: the PRD §7-5 sample, used by the tests.
+- 위 규칙의 `src/`는 React 앱 폴더 기준이다. 실제 경로는 `app/src/`다(`app/src/firebase.js`, `app/src/data/`, `app/src/lib/firebaseErrors.js`, `app/src/styles/tokens.css`). `.env`와 `.env.example`도 `app/`에 있다.
+- 위 규칙이 PRD와 다르면 위 규칙을 따른다. 예를 들어 PRD에는 "디자인 단계 localStorage → 배포 단계 Firestore", HTML 시안(`design/*.html`), TypeScript·CSS Modules 선택지가 있지만, 업무 데이터는 처음부터 Firestore에만 둔다.
+- 화면의 모양은 Claude Design 시안(artifact `089daaa1-25c4-4245-931e-e1bcd925ad59`: 모바일 390, 태블릿 820, PC 1440)을 따른다. 시안에서는 주 버튼이 검정이다(PRD는 초록). 색은 tokens.css 변수로만 바꾼다.
 
-We skipped the plain-HTML mockup phase and went straight to the React app. Firebase is not connected yet: data lives in localStorage, and login is simulated (`auth/AuthContext.jsx`).
+## 현재 상태 (2026-12-20)
 
-## Commands (run in `app/`)
+`app/`에 시안을 옮긴 React 앱이 있다. 16개 화면을 모두 구현했지만, 아래 두 가지는 아직 규칙을 지키지 않는다. Firebase 전환 단계에서 고친다.
 
-- `npm install`: the `xlsx` package comes from the SheetJS CDN tarball, not npm.
-- `npm run dev`: Vite on port 5173 (`host: true`, so phones on the same LAN can open it).
-- `npm run build` / `npm run preview`
-- `npm test`: Vitest. To run one test: `npx vitest run -t "주문번호로 묶고"`. Tests live in `src/lib/lib.test.js` and cover the Cafe24 parser, CSV export, phone, dates, stats, SMS and tracking.
+- **업무 데이터가 localStorage에 있다.** `app/src/data/localAdapter.js`가 키 `ssakbonae:v1:{col}`로 저장한다. `app/src/data/firestoreAdapter.js`는 빈 껍데기이고, `VITE_STORAGE`로 둘 중 하나를 고른다. 바꿀 때는 `localAdapter`와 샘플 데이터 넣기(`sampleData.js`, 설정의 "샘플 넣기")를 없앤다.
+- **로그인이 흉내만 낸다.** `app/src/auth/AuthContext.jsx`가 localStorage 세션을 쓴다.
 
-## App layout (`app/src`)
+이미 지키는 것:
+- `app/src/firebase.js`가 `.env`의 `VITE_FIREBASE_*`로 초기화하고 `app`, `auth`, `db`, `analytics`를 내보낸다.
+- 화면은 `DataContext.jsx` → `repository.js`만 거쳐 데이터에 접근한다.
 
-- `routes.jsx`: `createBrowserRouter`. Route `handle` flags:
-  - `tab`: the active mobile tab.
-  - `nav`: the active tablet/desktop menu item.
-  - `form`: hides the mobile tab bar.
-  - `split`: on tablet and desktop, the page manages its own scroll (list | detail split, or table + drawer).
-- `layouts/Layouts.jsx`: `AppShell` picks `MobileLayout` / `TabletLayout` / `DesktopLayout` from `useBreakpoint()`.
-- `components/Page.jsx`: every screen renders `<Page title back actions fab footer narrow>`.
-  - On mobile it draws the sticky header, the floating button and the sticky footer.
-  - On tablet and desktop it draws a title bar with action buttons.
-  - It applies the font-size `zoom` from settings.
+아직 없는 것:
+- `app/src/lib/firebaseErrors.js`
+- `firestore.rules`, `firestore.indexes.json`, `firebase.json`
+- PWA 설정
+
+## 명령어 (`app/`에서 실행)
+
+- `npm install`: `xlsx`는 npm이 아니라 SheetJS CDN tarball에서 받는다.
+- `npm run dev`: Vite 개발 서버, 5173 포트. `host: true`라서 같은 와이파이의 휴대폰으로도 열린다. `.env`를 바꾸면 서버를 다시 켜야 한다.
+- `npm run build`, `npm run preview`
+- `npm test`: Vitest. 테스트 하나만 돌리려면 `npx vitest run -t "주문번호로 묶고"`. 테스트는 `src/lib/lib.test.js`에 있다(카페24 파싱, 송장 CSV, 연락처, 날짜, 집계, 문자, 배송조회).
+
+## 앱 구조 (`app/src`)
+
+- `routes.jsx`: `createBrowserRouter`를 쓴다. 라우트 `handle` 값:
+  - `tab`: 모바일 하단 탭
+  - `nav`: 태블릿·PC 메뉴
+  - `form`: 모바일 탭바를 숨긴다
+  - `split`: 태블릿·PC에서 화면이 스크롤을 직접 관리한다(목록|상세, 표+오른쪽 패널)
+- `layouts/Layouts.jsx`: `useBreakpoint()`로 `MobileLayout` / `TabletLayout` / `DesktopLayout` 중 하나를 고른다.
+- `components/Page.jsx`: 모든 화면이 `<Page title back actions fab footer narrow>`를 쓴다. 모바일은 고정 머리글·떠 있는 버튼·고정 바닥 버튼, 태블릿·PC는 제목줄 버튼을 그린다. 설정의 글씨 크기(`zoom`)도 여기서 적용한다.
 - `data/DataContext.jsx`:
-  - It subscribes to every collection through `repo`.
-  - It exposes data plus `actions`, which hold all writes and business rules (customer auto-create, cafe24 import, tracking save → shipped, hide used couriers).
-  - Status actions return an `undo` function for the 5-second toast.
-  - Customer aggregates are computed from orders (`lib/stats.js`), not stored.
-- `components/Feedback.jsx`: `showToast(msg, {undo})`, `saved()` and `await confirm({...})`.
-- Styles: `styles/tokens.css` (tokens + Pretendard fonts in `public/fonts`), `components.css` (design classes such as `.btn`, `.tg`, `.ocard`, `.slip`, `.fsec`, …, with the same names as the design) and `layouts.css`.
-- Order list filters live in the URL query (`q`, `period`, `tab`, `from`, `to`, `sort`, `dir`).
+  - 모든 컬렉션을 `repo`로 구독하고, 데이터와 `actions`를 내준다.
+  - 쓰기와 업무 규칙은 전부 `actions`에 모은다(고객 자동 등록, 카페24 가져오기, 운송장 저장 → 발송완료, 쓰인 택배사는 숨김).
+  - 상태 변경 함수는 5초 되돌리기 토스트용 `undo` 함수를 돌려준다.
+- `components/Feedback.jsx`: `showToast(msg, {undo})`, `saved()`, `await confirm({...})`.
+- 스타일:
+  - `styles/tokens.css`: 토큰과 Pretendard 글꼴(`public/fonts`)
+  - `styles/components.css`: `.btn`, `.tg`, `.ocard`, `.slip`, `.fsec` 등 시안과 같은 이름의 클래스
+  - `styles/layouts.css`
+- 주문 목록 필터는 주소창 쿼리(`q`, `period`, `tab`, `from`, `to`, `sort`, `dir`)에 둔다.
 
-## Planned build phases (PRD §8-1)
+## PRD에서 가져온 구현 규칙
 
-1. **Design mockups (`design/`)**: plain HTML/CSS/JS with no build step. `mobile.html`, `tablet.html` and `desktop.html` all share `js/store.js` (localStorage), so data entered on one page shows on the others. `js/sample-data.js` seeds 20 customers, 8 products and 60 orders through "샘플 넣기 / 모두 지우기" buttons.
-2. **React app (`app/`)**: React 18 + Vite (TypeScript optional), React Router 6, CSS Modules + `styles/tokens.css`. It replaces the three mockup pages with one app. Breakpoint layouts (`MobileLayout` 0–767px, `TabletLayout` 768–1279px, `DesktopLayout` ≥1280px) are swapped with media queries and a `useBreakpoint()` hook.
-3. **Firebase (`app/`)**: Auth (Google), Firestore, Hosting. There is no backend server. It runs on the free Spark plan, with no Firebase Storage because the app stores no photos.
-4. **Python admin scripts (`scripts/`)**: `firebase-admin` + pandas, for localStorage-JSON → Firestore migration and backups.
+- **데이터 모델(PRD §7-1):**
+  - `users/{uid}` 문서: 설정(농가 정보, 문자 템플릿, `cafe24Mapping`, 기본값)
+  - 하위 컬렉션: `customers`, `products`, `orders`, `grades`, `couriers`
+  - 필드 이름은 PRD를 따른다. 예외: 주문의 입금자명 `payerName`은 시안에서 추가했다.
+- **보안 규칙(§7-2):** 본인만 읽고 쓴다. 고객은 이름과 `phoneDigits`(`^0[0-9]{8,10}$`)를, 주문은 `shipStatus`와 정수 `totalAmount`를 검사한다.
+  - 색인: orders(orderDate 내림차순), (shipStatus, orderDate), (paid, orderDate), (cafe24OrderNo)
+- **로그인(§7-3):**
+  - 모바일·태블릿은 `signInWithRedirect`, PC는 `signInWithPopup`. `browserLocalPersistence`로 로그인을 유지한다.
+  - 카카오톡 같은 인앱 브라우저는 "크롬이나 사파리로 열어 주세요" 안내를 띄운다.
+  - 첫 로그인 때 `users/{uid}` 문서, 기본 등급 2개(일반회원, 정회원), 기본 택배사 5곳을 만든다.
+- **오프라인(§7-9):** Firestore `persistentLocalCache`를 쓴다. 입력 중인 주문 폼만 `sessionStorage`에 저장한다.
+- **검색(§7-4):** `onSnapshot`으로 구독해 메모리에 두고, 300ms 뒤 브라우저에서 거른다. 연락처는 숫자만 비교한다(`phoneDigits.includes()`). 각 문서에 `searchText`를 미리 만들어 둔다.
+- **주문:**
+  - 상품 정보 `items[] = {productId, name, spec, price, qty}`는 주문할 때 복사한다. 상품을 고쳐도 지난 주문은 바뀌지 않는다.
+  - 고객 누적값(`totalAmount`, `orderCount`, `lastOrderDate`)은 주문 저장·삭제·복제·취소와 같은 `writeBatch`에서 함께 고친다. 지금 앱은 주문에서 계산만 한다(`lib/stats.js`).
+- **날짜:** `orderDate`는 한국 시간 `YYYY-MM-DD` 문자열로, 일·주·월 범위 조회에 쓴다. `orderedAt`은 정렬용 Timestamp다. 주는 월요일에 시작한다. `createdAt`과 `updatedAt`은 `serverTimestamp()`로 쓴다.
+- **주문 복제(§7-10):** 주문자와 상품만 `structuredClone`으로 복사한다. 상태·입금·택배사는 처음 값으로 되돌리고 `copiedFrom`을 남긴다. 원본 주문은 바꾸지 않는다.
+- **카페24 가져오기(§7-5):**
+  - 파일로만 가져온다(.xlsx/.csv). UTF-8이 아니면 EUC-KR로 읽는다.
+  - 열 이름은 `CAFE24_ALIASES`로 맞추고, 사용자가 직접 연결한 열은 `cafe24Mapping`에 저장한다.
+  - `주문번호`로 묶어 주문 1건을 만든다. 총 결제금액은 한 번만 세고, 줄 금액은 판매가 × 수량이다.
+  - 이미 있는 `cafe24OrderNo`는 건너뛰고, 기본값은 입금완료다. 저장은 `writeBatch` 500건 단위로 한다.
+  - 샘플 파일: `design/data/sample-cafe24-orders.csv`
+- **송장 파일(§7-6):** UTF-8 BOM을 붙이고, 쉼표·따옴표·줄바꿈이 있는 값만 큰따옴표로 감싼다. 연락처는 `010-1234-5678` 모양이다. 택배사별 열 순서는 `lib/couriers.js`에 있고, .xlsx로도 받을 수 있다.
+- **택배사(§7-7):** 사용자가 고치는 데이터다. `trackingUrl`에 `{운송장번호}` 자리가 있고, 없으면 홈페이지를 열고 번호를 복사한다. 주문에 쓰인 택배사는 지우지 않고 `active: false`로 숨긴다. 주문에는 `courierName`도 저장한다.
+- **문자·전화:** 기본 앱 링크만 쓴다. `sms:`(아이폰 `&body=`, 그 밖 `?body=`)와 `tel:`. PC에서는 문자 내용을 복사한다. 운송장번호를 저장하면 `shipStatus: 'sent'`와 `shippedAt`을 기록한다.
+- **50~60대 화면 규칙(§4):**
+  - 대시보드 숫자는 32px(PC 40px)이다. 버튼 사이는 12px 이상, 대비는 4.5:1 이상(핵심 숫자 7:1)이다.
+  - 라벨은 입력칸 위에 두고 placeholder를 라벨 대신 쓰지 않는다. 숫자 칸은 `inputmode="numeric"`이다.
+  - 삭제는 확인 창을 띄운다. 상태를 바꾸면 5초 "되돌리기" 토스트, 저장하면 "저장했어요" 토스트와 진동을 준다.
+  - 상태는 색과 글자를 함께 보여 준다: 미발송, 발송완료 ✓, 미입금, 입금 ✓.
+  - 금액은 `toLocaleString('ko-KR')` + "원"으로 다 쓴다. 만 원 단위로 줄이지 않는다.
+  - 오류 문구에는 원인과 해결 방법을 함께 쓴다.
 
-## Core architecture rules
+## 배포 (PRD §8-2)
 
-- **Screens touch data only through the repository adapter** (`app/src/data/repository.js`), which exposes `list/get/add/update/remove/subscribe(col, …)`. `VITE_STORAGE=local|firestore` picks `localAdapter` or `firestoreAdapter`, so the localStorage → Firestore switch must need no screen changes. localStorage keys are versioned: `ssakbonae:v1:{col}`. The local adapter dispatches a `ssak:change` event and listens to `storage` events for `subscribe`.
-- **Data lives under `users/{uid}/`** in the subcollections `customers`, `products`, `orders`, `grades` and `couriers`. Settings (farm info, SMS templates, `cafe24Mapping`, defaults) are stored on the `users/{uid}` doc. Security rules allow only the owner to read or write (PRD §7-2). Field lists are in PRD §7-1.
-- **Search and aggregation run in the browser**: subscribe with `onSnapshot`, keep the results in memory, and filter after a 300ms debounce. Phone search compares digits only (`phoneDigits.includes()`). Records keep a precomputed `searchText`.
-- **Orders snapshot product data**: `items[] = {productId, name, spec, price, qty}`, copied when the order is saved. Editing a product must never change past orders.
-- **Customer aggregates** (`totalAmount`, `orderCount`, `lastOrderDate`) are updated in the same `writeBatch` as every order create, delete or clone, and are reverted when one is cancelled.
-- **Dates**: `orderDate` is a KST `YYYY-MM-DD` string used for day/week/month range queries; `orderedAt` is a Timestamp used for sorting. Use dayjs with the Asia/Seoul timezone, and weeks start on Monday.
-- **Order cloning (§7-10)**: copy only buyer fields and items (`structuredClone`), then reset status, payment and courier. Set `copiedFrom`, and never modify the source order.
-- **Cafe24 import is file-only** (no API). SheetJS parses .xlsx/.csv, and a CSV that isn't UTF-8 falls back to EUC-KR (`codepage: 949`). Columns map through `CAFE24_ALIASES`, and manual mappings are saved to `cafe24Mapping`. Rows are grouped by `주문번호` into one order each. Orders whose `cafe24OrderNo` already exists are skipped, and imports default to `paid: true`. The total payment amount repeats on each row, so count it once and compute line amounts as price × qty. Test file: `design/data/sample-cafe24-orders.csv` (format in PRD §7-5).
-- **Label (송장) CSV export** starts with a UTF-8 BOM, quotes values that contain commas, quotes or newlines, and formats phone numbers as `010-1234-5678`. Per-courier column layouts are defined in `lib/couriers.js`, and an .xlsx export option is offered too.
-- **Couriers are user-editable data**, not constants. The 5 defaults (PRD §7-7) are seeded on first login. `trackingUrl` holds a `{운송장번호}` slot; if it is missing, open the homepage and copy the tracking number to the clipboard. A courier already used by orders is hidden (`active: false`), not deleted. Orders also store `courierName`.
-- **SMS and phone calls use native links only**: `sms:` (`&body=` on iOS, `?body=` elsewhere) and `tel:`. On PC the SMS button copies the text instead. Saving a tracking number sets `shipStatus: 'sent'` and `shippedAt`.
-- **Auth**: `signInWithRedirect` on mobile/tablet, `signInWithPopup` on PC, `browserLocalPersistence`. Detect in-app browsers (KakaoTalk, etc.) and show an "open in Chrome/Safari" notice. First login creates the user doc, the 2 default grades (일반회원, 정회원) and the 5 default couriers.
-- **Persistence**: Firestore `persistentLocalCache`. Order forms in progress are auto-saved to `sessionStorage` so a refresh doesn't lose input.
+- Firestore 리전은 `asia-northeast3`이다. `.env`에 `VITE_FIREBASE_*`를 넣고 `VITE_STORAGE=firestore`로 둔다.
+- `firebase deploy --only firestore:rules,firestore:indexes`를 먼저 하고, `npm run build`, `firebase deploy --only hosting` 순서로 한다. 나중에 GitHub Actions로 `main`에 병합하면 자동 배포한다.
+- Authentication의 승인된 도메인에 배포 주소를 추가한다.
 
-## UI rules for elderly users (PRD §4)
+## 열린 질문 (PRD §8-5)
 
-These are hard requirements, not style preferences:
-
-- Body text ≥18px; dashboard numbers 32px (40px on PC). Buttons, inputs and touch targets ≥56px, with ≥12px between them. Contrast ≥4.5:1, and 7:1 for key numbers.
-- Every icon has a Korean text label; no icon-only buttons. **No English terms in the UI**: CSV → "송장 파일", Dashboard → "오늘 현황".
-- Labels always sit above inputs; never use a placeholder as the label. Forms use a single column on mobile. Use `inputmode="numeric"` for numbers.
-- Deletes always show a confirm dialog. A status toggle shows a 5-second "되돌리기" (undo) toast. Saving shows a "저장했어요" toast and vibrates the device where supported.
-- Status is shown with color and text together (colorblind-safe): 미발송, 발송완료 ✓, 미입금, 입금 ✓.
-- Copy uses the polite "~해요" tone. Error messages state the cause and the fix.
-- Money is shown in full with `toLocaleString('ko-KR')` + "원"; never abbreviate to 만 units.
-- Design tokens (colors, font sizes, radius, spacing) are in PRD §4-4. Keep `tokens.css` as the single source of truth.
-
-## Planned deployment (PRD §8-2)
-
-- `.env`: `VITE_FIREBASE_*` config values plus `VITE_STORAGE=firestore`. Firestore region is `asia-northeast3`.
-- `firebase deploy --only firestore:rules,firestore:indexes`, then `npm run build` and `firebase deploy --only hosting`. GitHub Actions will auto-deploy on merge to `main`.
-- Indexes: orders(orderDate desc), orders(shipStatus, orderDate), orders(paid, orderDate), orders(cafe24OrderNo).
-
-## Open questions (PRD §8-5)
-
-These still need answers from the farm owner: the real Cafe24 export format, the courier's actual upload template and the shipping-fee policy. Until then, use the placeholder formats in the PRD, and keep alias tables and courier templates easy to edit.
+실제 카페24 주문 양식, 택배사 송장 업로드 양식, 배송비 정책은 농가 주인에게 아직 받지 못했다. 그때까지는 PRD의 임시 양식을 쓰고, 별칭 사전과 택배사 양식은 고치기 쉽게 둔다.
