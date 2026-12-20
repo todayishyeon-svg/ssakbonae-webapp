@@ -8,7 +8,7 @@ import { Spinner, TextField } from '../../components/ui.jsx';
 import { updateProfile } from '../../data/repository.js';
 import { useFirestoreAction } from '../../lib/useFirestoreAction.js';
 import { FONT_SCALES, applyFontScale, useProfile } from '../../lib/useProfile.js';
-import { formatPhone, onlyDigits } from '../../lib/format.js';
+import { formatPhone, josa, onlyDigits } from '../../lib/format.js';
 
 const MENU = [
   { to: '/settings/grades', icon: 'users', label: '회원등급 관리', sub: '일반회원·정회원 같은 고객 등급' },
@@ -109,7 +109,7 @@ function FontSize({ current }) {
     setPicked(value);
     applyFontScale(value);
     const label = FONT_SCALES.find((s) => s.value === value)?.label;
-    const { ok } = await run(() => updateProfile({ fontScale: value }), { success: `글씨를 ‘${label}’로 바꿨어요` });
+    const { ok } = await run(() => updateProfile({ fontScale: value }), { success: `글씨를 ${josa(label, '으로/로')} 바꿨어요` });
     if (!ok) {
       setPicked(current);
       applyFontScale(current);

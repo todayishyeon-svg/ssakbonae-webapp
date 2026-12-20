@@ -36,13 +36,13 @@ describe('PC는 문자 대신 복사', () => {
     const toast = vi.fn();
     expect(await sendSms('01012345678', '발송했어요', toast)).toBe('copied');
     expect(writeText).toHaveBeenCalledWith('받는 사람: 010-1234-5678\n\n발송했어요');
-    expect(toast.mock.calls[0][0]).toContain('문자 내용을 복사했어요');
+    expect(toast.mock.calls[0]).toEqual([expect.stringContaining('문자 내용을 복사했어요'), 'copied']);
   });
   it('복사가 막히면 failed와 안내 문구', async () => {
     setUA('Mozilla/5.0 (Windows NT 10.0)', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
     const toast = vi.fn();
     expect(await sendSms('01012345678', '내용', toast)).toBe('failed');
-    expect(toast.mock.calls[0][0]).toContain('복사하지 못했어요');
+    expect(toast.mock.calls[0]).toEqual([expect.stringContaining('복사하지 못했어요'), 'failed']);
   });
   it('복사할 글: 연락처가 없으면 내용만', () => {
     expect(smsCopyText('', '내용')).toBe('내용');

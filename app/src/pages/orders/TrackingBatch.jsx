@@ -106,7 +106,7 @@ export default function TrackingBatch() {
                     {o.courierName} {o.trackingNo}
                   </span>
                 </span>
-                <SmsButton className="btn btn-sub btn-sm" iconSize={20} phone={o.buyerPhone} body={fillTemplate(settings.smsTemplates.shipped, o, courierById(o.courierId), settings.farm)} copyLabel="문자 복사" />
+                <SmsButton className="btn btn-sub" iconSize={20} phone={o.buyerPhone} body={fillTemplate(settings.smsTemplates.shipped, o, courierById(o.courierId), settings.farm)} copyLabel="문자 복사" />
               </li>
             ))}
           </ul>

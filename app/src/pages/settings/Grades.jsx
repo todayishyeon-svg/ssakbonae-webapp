@@ -10,7 +10,6 @@ import { useFeedback } from '../../components/Feedback.jsx';
 import { add, batchWrite, remove, update } from '../../data/repository.js';
 import { useCollection } from '../../lib/useCollection.js';
 import { useFirestoreAction } from '../../lib/useFirestoreAction.js';
-import { josa } from '../../lib/format.js';
 
 const GRADES_Q = { col: 'grades', orderBy: [['order', 'asc']] };
 
@@ -50,8 +49,11 @@ export default function Grades() {
     if (ok) setNewName('');
   };
 
+  // 고객 목록을 못 불러왔으면 몇 명이 쓰는지 모르니 지우지 않는다 (고객이 없는 등급을 가리키게 될 수 있음)
+  const canRemove = !customers.loading && !customers.error;
+
   const askRemove = async (g) => {
-    if (g.isDefault) return;
+    if (g.isDefault || !canRemove) return;
     const n = countOf(g.id);
     if (n > 0) return setMoving(g); // 먼저 옮길 등급을 고른다
     const yes = await confirm({ title: `‘${g.name}’ 등급을 지울까요?`, body: '이 등급을 쓰는 고객은 없어요. 지우면 되돌릴 수 없어요.', ok: '삭제', danger: true });
@@ -80,7 +82,10 @@ export default function Grades() {
 
   return (
     <Page title="회원등급 관리" back="/settings" narrow>
-      <ErrorBanner error={grades.error || customers.error} onRetry={() => (grades.error ? grades.retry() : customers.retry())} />
+      <ErrorBanner error={grades.error || customers.error} onRetry={() => {
+          if (grades.error) grades.retry();
+          if (customers.error) customers.retry();
+        }} />
       <p className="sub">고객마다 등급을 정해 두면 고객 목록에서 등급별로 볼 수 있어요.</p>
 
       {loading ? (
@@ -104,7 +109,7 @@ export default function Grades() {
                   이름 수정
                 </button>
                 {!g.isDefault && (
-                  <button type="button" className="btn btn-dline" onClick={() => askRemove(g)} disabled={busy}>
+                  <button type="button" className="btn btn-dline" onClick={() => askRemove(g)} disabled={busy || !canRemove}>
                     <Icon name="trash" size={22} />
                     삭제
                   </button>
@@ -115,6 +120,7 @@ export default function Grades() {
         </ul>
       )}
       <p className="hint">기본 등급은 새 고객에게 처음 붙는 등급이라 지울 수 없어요.</p>
+      {customers.error && <p className="hint">고객 목록을 불러오지 못해서 지금은 등급을 지울 수 없어요. [다시 불러오기]를 눌러 주세요.</p>}
 
       <section className="fsec" aria-labelledby="gr-add-h">
         <h2 className="t-sec" id="gr-add-h">등급 추가</h2>

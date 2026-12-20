@@ -36,7 +36,7 @@ export function smsCopyText(phone, body) {
 
 /**
  * [문자] 버튼이 부르는 함수. 휴대폰이면 문자앱을 열고, PC면 연락처와 내용을 복사한다.
- * toast(msg)는 복사 결과를 알릴 때 쓴다. 돌려주는 값: 'opened' | 'copied' | 'failed'
+ * toast(msg, result)는 복사 결과를 알릴 때 쓴다(result: 'copied' | 'failed'). 돌려주는 값: 'opened' | 'copied' | 'failed'
  */
 export async function sendSms(phone, body, toast) {
   if (canOpenSms()) {
@@ -45,10 +45,10 @@ export async function sendSms(phone, body, toast) {
   }
   try {
     await navigator.clipboard.writeText(smsCopyText(phone, body));
-    toast?.(body ? '문자 내용을 복사했어요. 휴대폰 문자나 카카오톡에 붙여넣어 보내 주세요.' : '연락처를 복사했어요. 휴대폰 문자나 카카오톡에 붙여넣어 주세요.');
+    toast?.(body ? '문자 내용을 복사했어요. 휴대폰 문자나 카카오톡에 붙여넣어 보내 주세요.' : '연락처를 복사했어요. 휴대폰 문자나 카카오톡에 붙여넣어 주세요.', 'copied');
     return 'copied';
   } catch {
-    toast?.('복사하지 못했어요. 브라우저가 복사를 막았을 수 있어요. 휴대폰에서 [문자]를 눌러 주세요.');
+    toast?.('복사하지 못했어요. 브라우저가 복사를 막았을 수 있어요. 휴대폰에서 [문자]를 눌러 주세요.', 'failed');
     return 'failed';
   }
 }

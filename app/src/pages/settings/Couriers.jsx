@@ -1,4 +1,5 @@
 // S16 택배사 관리 (/settings/couriers, CRR-01~05)
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -19,6 +20,7 @@ export default function Couriers() {
   const { data, loading, error, retry } = useCollection(COURIERS_Q);
   const { run, busy } = useFirestoreAction();
   const { confirm, toast } = useFeedback();
+  const [checking, setChecking] = useState(false); // 보낸 주문 수를 세는 중 (두 번 눌러도 창이 한 번만 뜨게)
   const list = data.filter((c) => c.active !== false);
 
   /** 기본 택배사는 하나만: 지금 기본인 곳은 끄고 고른 곳만 켠다 (writeBatch 한 번) */
@@ -34,12 +36,16 @@ export default function Couriers() {
       toast.info('기본 택배사는 지울 수 없어요. 다른 택배사를 기본으로 정한 뒤 지워 주세요.');
       return;
     }
+    if (checking) return;
     let used;
+    setChecking(true);
     try {
       used = await count({ col: 'orders', where: [['courierId', '==', c.id]] });
     } catch (e) {
       toast.error(`이 택배사로 보낸 주문이 있는지 확인하지 못했어요. ${toKoreanMessage(e)}`);
       return;
+    } finally {
+      setChecking(false);
     }
     if (used > 0) {
       const yes = await confirm({
@@ -97,7 +103,7 @@ export default function Couriers() {
                     <Icon name="edit" size={22} />
                     수정
                   </button>
-                  <button type="button" className="btn btn-dline" onClick={() => askRemove(c)} disabled={busy}>
+                  <button type="button" className="btn btn-dline" onClick={() => askRemove(c)} disabled={busy || checking}>
                     <Icon name="trash" size={22} />
                     삭제
                   </button>

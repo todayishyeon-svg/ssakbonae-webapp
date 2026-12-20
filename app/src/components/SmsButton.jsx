@@ -14,7 +14,7 @@ export default function SmsButton({ phone, body = '', className = 'btn btn-sub',
     );
   }
   return (
-    <button type="button" className={className} onClick={() => sendSms(phone, body, (msg) => toast.info(msg))}>
+    <button type="button" className={className} onClick={() => sendSms(phone, body, (msg, result) => (result === 'failed' ? toast.error(msg) : toast.success(msg)))}>
       <Icon name="copy" size={iconSize} />
       {copyLabel}
     </button>

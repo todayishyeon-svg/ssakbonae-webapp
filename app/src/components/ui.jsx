@@ -93,7 +93,7 @@ export function CallSmsButtons({ phone, body }) {
           문자
         </a>
       ) : (
-        <button type="button" className="rbtn sms" onClick={() => sendSms(phone, body, (msg) => toast.info(msg))}>
+        <button type="button" className="rbtn sms" onClick={() => sendSms(phone, body, (msg, result) => (result === 'failed' ? toast.error(msg) : toast.success(msg)))}>
           <span className="c">
             <Icon name="copy" size={24} />
           </span>
