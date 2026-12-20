@@ -63,6 +63,13 @@ function toQuery(q) {
   return makeQuery(colRef(spec.col), ...parts);
 }
 
+/** 문서 id: 비어 있거나 '/'가 들어가면 경로가 바뀌므로 막는다 */
+function docRef(col, id) {
+  const ref = colRef(col);
+  if (typeof id !== 'string' || !id.trim() || id.includes('/')) throw new RepoError('invalid-argument', `문서 번호가 올바르지 않아요: ${id}`);
+  return doc(ref, id);
+}
+
 const toRow = (snap) => ({ id: snap.id, ...snap.data() });
 const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
@@ -87,7 +94,7 @@ export async function listOnce(q) {
 }
 
 export async function get(col, id) {
-  const snap = await getDoc(doc(colRef(col), id));
+  const snap = await getDoc(docRef(col, id));
   return snap.exists() ? toRow(snap) : null;
 }
 
@@ -99,11 +106,11 @@ export async function add(col, data) {
 }
 
 export async function update(col, id, patch) {
-  await settle(updateDoc(doc(colRef(col), id), { ...clean(patch), updatedAt: serverTimestamp() }));
+  await settle(updateDoc(docRef(col, id), { ...clean(patch), updatedAt: serverTimestamp() }));
 }
 
 export async function remove(col, id) {
-  await settle(deleteDoc(doc(colRef(col), id)));
+  await settle(deleteDoc(docRef(col, id)));
 }
 
 /**

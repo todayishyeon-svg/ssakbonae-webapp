@@ -11,12 +11,14 @@ service cloud.firestore {
     }
 
     function validCustomer(d) {
-      return d.name is string && d.name.size() > 0
+      return 'name' in d && 'phoneDigits' in d
+        && d.name is string && d.name.size() > 0
         && d.phoneDigits is string && d.phoneDigits.matches('^0[0-9]{8,10}$');
     }
 
     function validOrder(d) {
-      return d.shipStatus in ['unsent', 'sent']
+      return 'shipStatus' in d && 'totalAmount' in d
+        && d.shipStatus in ['unsent', 'sent']
         && d.totalAmount is int && d.totalAmount >= 0;
     }
 

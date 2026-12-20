@@ -104,7 +104,10 @@ describe.skipIf(!hasEmulator)('repository.js (에뮬레이터)', () => {
     expect(() => repo.subscribe('orders', () => {})).toThrow(expect.objectContaining({ code: 'unauthenticated' }));
   });
 
-  it('정해진 5개 말고 다른 컬렉션은 invalid-argument', async () => {
+  it('정해진 5개 말고 다른 컬렉션, 잘못된 문서 번호는 invalid-argument', async () => {
     await expect(repo.add('notes', { a: 1 })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(repo.get('products', '')).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(repo.update('products', 'a/b', { x: 1 })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(repo.remove('products', undefined)).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 });
