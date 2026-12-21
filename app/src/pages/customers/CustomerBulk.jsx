@@ -381,7 +381,7 @@ export default function CustomerBulk() {
         <p style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', fontSize: '1.125rem', fontWeight: 700, flexWrap: 'wrap' }}>
           <Icon name="shield" size={22} />
           <span>마지막 백업: {backup.last ? kDate(backup.last) : '아직 없어요'}</span>
-          {backup.last && <span className="sub small" style={{ fontWeight: 600 }}>({backup.days}일 전)</span>}
+          {backup.last && <span className="sub small" style={{ fontWeight: 600 }}>({backup.days === 0 ? '오늘' : `${backup.days}일 전`})</span>}
         </p>
         <p className="hint">
           고객 <span className="num">{d.customers.length.toLocaleString('ko-KR')}</span>명을 등록일 순으로 양식과 같은 열(이름, 연락처, 주소, 회원등급, 누적구매액 등)로 받아요. 30일이 지나면 고객 목록에서 알려 드려요.

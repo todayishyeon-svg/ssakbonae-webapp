@@ -12,7 +12,7 @@ import { useProfile } from '../../lib/useProfile.js';
 import { gradeClass, gradeName } from '../../lib/customers.js';
 import { backupRows } from '../../lib/customerCsv.js';
 import { downloadCsv } from '../../lib/csv.js';
-import { compactDate, daysBetween, josa, kDate, todayKST, won } from '../../lib/format.js';
+import { compactDate, daysBetween, formatPhone, josa, kDate, todayKST, won } from '../../lib/format.js';
 import { fillTemplate, telHref } from '../../lib/sms.js';
 
 export const GRADES_Q = { col: 'grades', orderBy: [['order', 'asc']] };
