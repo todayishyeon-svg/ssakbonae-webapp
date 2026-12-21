@@ -1,5 +1,5 @@
 // 고객 일괄 등록·백업 파일 (고객 CSV/엑셀). 양식·백업·올리기가 같은 열 구성을 쓴다.
-import { formatPhone, makeSearchText, onlyDigits, todayKST } from './format.js';
+import { formatPhone, josa, makeSearchText, onlyDigits, todayKST } from './format.js';
 
 /** 양식·백업의 열 순서 */
 export const CUSTOMER_COLUMNS = ['이름', '연락처', '우편번호', '주소', '상세주소', '회원등급', '등록일', '메모', '누적구매액', '구매횟수'];
@@ -105,7 +105,7 @@ export function parseCustomerRow(raw, { grades = [], today = todayKST() } = {}) 
   if (v('grade')) {
     const g = grades.find((x) => x.name.replace(/\s/g, '') === v('grade').replace(/\s/g, ''));
     if (g) gradeId = g.id;
-    else warnings.push(`‘${v('grade')}’ 등급이 없어서 ${defaultGrade?.name || '기본 등급'}으로 넣어요`);
+    else warnings.push(`‘${v('grade')}’ 등급이 없어서 ${josa(defaultGrade?.name || '기본 등급', '으로/로')} 넣어요`);
   }
 
   let registeredAt = today;

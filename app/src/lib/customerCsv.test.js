@@ -33,6 +33,7 @@ describe('parseCustomerRow', () => {
     expect(r.errors).toEqual([]);
     expect(r.data.gradeId).toBe('g-basic');
     expect(r.warnings[0]).toBe('‘VIP’ 등급이 없어서 일반회원으로 넣어요');
+    expect(parseCustomerRow(row({ grade: 'VIP' }), { grades: [{ id: 'g', name: '새싹', isDefault: true }] }).warnings[0]).toBe('‘VIP’ 등급이 없어서 새싹으로 넣어요');
     expect(parseCustomerRow(row({ grade: '정회원' }), opts).data.gradeId).toBe('g-regular');
   });
 
@@ -125,5 +126,11 @@ describe('파일 읽기 (SheetJS)', () => {
     expect(r.data).toMatchObject({ name: '박철수', phoneDigits: '01098765432', registeredAt: '2025-11-03' });
     // 엑셀이 날짜로 바꾼 칸도 읽는다
     expect(classifyCustomerFile(xRows, [], grades, '2026-12-22').rows[1].data.registeredAt).toBe('2024-03-09');
+
+    // 중간에 빈 줄이 있어도 줄 번호가 엑셀과 같다
+    const gap = new TextEncoder().encode('이름,연락처\n김하나,010-1111-2222\n,\n\n김셋,010-1\n');
+    const gRows = await readSheetRows(new File([gap], '빈줄.csv', { type: 'text/csv' }), { keepBlank: true });
+    const lines = classifyCustomerFile(gRows, [], grades, '2026-12-22').rows.map((x) => [x.line, x.state]);
+    expect(lines).toEqual([[2, 'new'], [5, 'error']]);
   });
 });

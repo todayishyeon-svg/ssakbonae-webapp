@@ -70,6 +70,11 @@ function StatusText({ r, mode }) {
   );
 }
 
+/** 덮어쓰기에서 파일이 비워 둔 칸은 기존 값을 그대로 둔다 → 미리보기에도 '그대로'로 보여 준다 */
+function keepOld(r, mode, field) {
+  return r.state === 'exist' && (mode === 'skip' || !r.provided.has(field));
+}
+
 function Preview({ rows, grades, mode, mobile }) {
   const [filter, setFilter] = useState('all');
   const counts = { all: rows.length, error: rows.filter((r) => r.state === 'error').length, warn: rows.filter((r) => r.state !== 'error' && r.warnings.length).length };
@@ -122,9 +127,9 @@ function Preview({ rows, grades, mode, mobile }) {
                   <td className="num">{r.line}</td>
                   <td>{r.data.name || '(이름 없음)'}</td>
                   <td className="num" style={{ whiteSpace: 'nowrap' }}>{r.data.phone || '-'}</td>
-                  <td>{[r.data.address, r.data.addressDetail].filter(Boolean).join(' ') || '-'}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{gradeName(grades, r.data.gradeId) || '-'}</td>
-                  <td className="num" style={{ whiteSpace: 'nowrap' }}>{r.data.registeredAt || '-'}</td>
+                  <td>{keepOld(r, mode, 'address') && keepOld(r, mode, 'addressDetail') ? <span className="sub">그대로</span> : [r.data.address, r.data.addressDetail].filter(Boolean).join(' ') || '-'}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{keepOld(r, mode, 'grade') ? <span className="sub">그대로</span> : gradeName(grades, r.data.gradeId) || '-'}</td>
+                  <td className="num" style={{ whiteSpace: 'nowrap' }}>{keepOld(r, mode, 'registeredAt') ? <span className="sub">그대로</span> : r.data.registeredAt || '-'}</td>
                   <td>
                     <StatusText r={r} mode={mode} />
                   </td>
@@ -163,6 +168,8 @@ export default function CustomerBulk() {
   const nErr = rows.filter((r) => r.state === 'error').length;
   const willSave = nNew + (mode === 'overwrite' ? nExist : 0);
   const saving = progress !== null;
+  // 고객 목록을 못 불러오면 이미 있는 고객도 '새 고객'으로 보여 중복이 생기므로 저장을 막는다
+  const blocked = !!d.error;
 
   const reset = () => {
     setFile(null);
@@ -175,8 +182,8 @@ export default function CustomerBulk() {
     if (!f || saving) return;
     if (!/\.(csv|xlsx|xls)$/i.test(f.name)) return showToast('엑셀(.xlsx)이나 .csv 파일만 올릴 수 있어요');
     try {
-      const r = await readSheetRows(f);
-      if (r.length < 2) return showToast('파일에 고객 줄이 없어요. 양식에 한 줄에 한 명씩 적어 주세요');
+      const r = await readSheetRows(f, { keepBlank: true });
+      if (!r.slice(1).some((row) => row.some(Boolean))) return showToast('파일에 고객 줄이 없어요. 양식에 한 줄에 한 명씩 적어 주세요');
       setFile(f);
       setSheet(r);
       setFailure(null);
@@ -186,7 +193,7 @@ export default function CustomerBulk() {
   };
 
   const submit = async () => {
-    if (!willSave || saving) return;
+    if (!willSave || saving || blocked) return;
     const ops = importOps(rows, mode);
     const total = ops.length;
     let done = 0;
@@ -335,6 +342,12 @@ export default function CustomerBulk() {
                   </fieldset>
                 )}
 
+                {blocked && (
+                  <p className="st-bad" role="alert" style={{ fontSize: '1.0625rem' }}>
+                    <Icon name="alert" size={20} />
+                    <span>지금 있는 고객 목록을 불러오지 못해서 저장할 수 없어요. 위의 [다시 불러오기]를 눌러 주세요. 그대로 저장하면 같은 고객이 두 번 생길 수 있어요.</span>
+                  </p>
+                )}
                 {failure && (
                   <div className="bk-fail" role="alert">
                     <p style={{ fontWeight: 800 }}>
@@ -354,7 +367,7 @@ export default function CustomerBulk() {
                   </div>
                 )}
 
-                <button type="button" className="btn btn-primary btn-lg btn-block" onClick={submit} disabled={!willSave || saving}>
+                <button type="button" className="btn btn-primary btn-lg btn-block" onClick={submit} disabled={!willSave || saving || blocked}>
                   <Icon name="save" size={24} />
                   {saving ? '저장하는 중이에요' : willSave ? `고객 ${willSave.toLocaleString('ko-KR')}명 ${failure ? '이어서 저장하기' : '저장하기'}` : '저장할 고객이 없어요'}
                 </button>
