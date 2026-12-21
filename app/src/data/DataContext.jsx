@@ -157,13 +157,6 @@ export function DataProvider({ children }) {
       },
       deleteCustomer: (id) => repo.remove('customers', id),
 
-      /* ---- 상품 ---- */
-      async saveProduct(form, id) {
-        if (id) return repo.update('products', id, form);
-        return repo.add('products', { active: true, order: products.length, ...form });
-      },
-      deleteProduct: (id) => repo.remove('products', id),
-
       /* ---- 등급 ---- */
       async saveGrades(list, removedIds) {
         const fallback = list[list.length - 1]?.id;

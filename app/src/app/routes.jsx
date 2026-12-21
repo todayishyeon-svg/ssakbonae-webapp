@@ -50,7 +50,8 @@ export const router = createBrowserRouter([
       { path: 'customers/bulk', element: <CustomerBulk />, handle: { tab: 'customers', form: true } }, // S09 보조
       { path: 'customers/:id', element: <CustomersPage />, handle: { tab: 'customers', split: true, fab: false } }, // S10
       { path: 'customers/:id/edit', element: <CustomerForm />, handle: { tab: 'customers', form: true } }, // S10
-      { path: 'products', element: <ProductsPage />, handle: { tab: 'products', fab: PRODUCT_FAB } }, // S11
+      { path: 'products', element: <ProductsPage />, handle: { tab: 'products', split: true, fab: PRODUCT_FAB } }, // S11
+      { path: 'products/:id', element: <ProductsPage />, handle: { tab: 'products', split: true, fab: false } }, // S11 PC 오른쪽 수정 패널
       { path: 'products/new', element: <ProductForm />, handle: { tab: 'products', form: true } }, // S12
       { path: 'products/:id/edit', element: <ProductForm />, handle: { tab: 'products', form: true } }, // S12
       { path: 'settings', element: <Settings />, handle: { tab: 'more', nav: 'settings' } }, // S13

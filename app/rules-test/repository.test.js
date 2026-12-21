@@ -177,4 +177,13 @@ describe.skipIf(!hasEmulator)('repository.js (에뮬레이터)', () => {
     await repo.batchWrite(importOps(again.rows, 'overwrite'));
     expect(await repo.get('customers', ids[1])).toMatchObject({ memo: '바꾼 메모', name: '일괄둘', registeredAt: '2026-12-22' });
   });
+  it('상품: toProductDoc()으로 등록·수정·삭제한다 (가격 정수, 판매중지)', async () => {
+    const { toProductDoc } = await import('../src/lib/products.js');
+    const id = await repo.add('products', toProductDoc({ name: '부사 사과', spec: '5kg', price: '25,000', active: true }));
+    expect(await repo.get('products', id)).toMatchObject({ name: '부사 사과', price: 25000, active: true, searchText: '부사 사과 5kg' });
+    await repo.update('products', id, toProductDoc({ name: '부사 사과', spec: '5kg', price: '0', active: false }));
+    expect(await repo.get('products', id)).toMatchObject({ price: 0, active: false });
+    await repo.remove('products', id);
+    expect(await repo.get('products', id)).toBeNull();
+  });
 });
