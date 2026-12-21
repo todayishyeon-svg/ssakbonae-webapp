@@ -168,6 +168,9 @@ export default function CustomerBulk() {
   const nErr = rows.filter((r) => r.state === 'error').length;
   const willSave = nNew + (mode === 'overwrite' ? nExist : 0);
   const saving = progress !== null;
+  // PC에서 파일을 올리면 미리보기 표가 넓게 보이도록 페이지 폭 제한을 풀고, ①·③ 카드만 원래 폭으로 둔다
+  const wide = bp === 'desktop' && !!file;
+  const col = wide ? 'bk-col' : '';
   // 고객 목록을 못 불러오면 이미 있는 고객도 '새 고객'으로 보여 중복이 생기므로 저장을 막는다
   const blocked = !!d.error;
 
@@ -229,7 +232,7 @@ export default function CustomerBulk() {
   }
 
   return (
-    <Page title="고객 일괄 등록·백업" back="/customers" narrow>
+    <Page title="고객 일괄 등록·백업" back="/customers" narrow={!wide}>
       {d.error && <ErrorBanner error={d.error} onRetry={d.retry} />}
       {bp === 'mobile' && (
         <p className="mob-note">
@@ -238,7 +241,7 @@ export default function CustomerBulk() {
         </p>
       )}
 
-      <Section n="1" title="양식 받기">
+      <Section n="1" title="양식 받기" className={col}>
         <p style={{ fontSize: '1.125rem' }}>엑셀에서 열어 고객을 한 줄에 한 명씩 적어 주세요. 예시 2줄은 지우고 쓰면 돼요.</p>
         <p className="hint">이름과 연락처는 꼭 적어 주세요. 나머지 칸(우편번호, 주소, 상세주소, 회원등급, 등록일, 메모, 누적구매액, 구매횟수)은 비워도 돼요.</p>
         <button type="button" className="btn btn-sub btn-block" onClick={template}>
@@ -377,7 +380,7 @@ export default function CustomerBulk() {
         )}
       </Section>
 
-      <Section n="3" title="백업 받기">
+      <Section n="3" title="백업 받기" className={col}>
         <p style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', fontSize: '1.125rem', fontWeight: 700, flexWrap: 'wrap' }}>
           <Icon name="shield" size={22} />
           <span>마지막 백업: {backup.last ? kDate(backup.last) : '아직 없어요'}</span>

@@ -352,6 +352,7 @@ textarea.in { height: auto; min-height: 8rem; padding: 0.875rem 1rem; line-heigh
 .st-dup { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--color-text-sub); font-weight: 800; }
 .bcard.warn { background: var(--color-amber-50); border-color: var(--color-wait-line); }
 .st-warn { display: inline-flex; align-items: flex-start; gap: 0.25rem; color: var(--color-wait-text); font-weight: 700; line-height: 1.4; }
+.bk-col { width: 100%; max-width: 43.5rem; } /* 폭 제한 페이지(.w-page.narrow) 안의 카드 폭과 같게 */
 .ptable-wrap { max-height: 32rem; overflow: auto; border: 1.5px solid var(--color-hair); border-radius: var(--radius); background: var(--color-white); }
 .ptable tbody tr { cursor: default; }
 .ptable tbody tr.pr-ok td { background: var(--color-green-50); }
