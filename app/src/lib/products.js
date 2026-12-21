@@ -35,7 +35,7 @@ export function toProductDoc(f) {
 
 /** 검색: 상품명·규격 (띄어쓰기 무시, 대소문자 무시) */
 export function matchProduct(p, q) {
-  const k = q.replace(/\s+/g, '').toLowerCase();
+  const k = (q || '').replace(/\s+/g, '').toLowerCase();
   if (!k) return true;
   return `${p.name || ''}${p.spec || ''}`.replace(/\s+/g, '').toLowerCase().includes(k);
 }

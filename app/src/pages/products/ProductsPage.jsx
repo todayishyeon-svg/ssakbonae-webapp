@@ -66,6 +66,24 @@ function EditPanel({ product, onClose }) {
   );
 }
 
+/** PC: 주소의 상품이 없을 때 (이미 지웠거나 주소가 틀림) */
+function MissingPanel({ onClose }) {
+  return (
+    <aside className="drawer" aria-label="상품 수정">
+      <div className="drawer-h">
+        <h2 className="t-sec">상품 수정</h2>
+        <button type="button" className="btn btn-quiet" onClick={onClose}>
+          <Icon name="x" size={20} />
+          닫기
+        </button>
+      </div>
+      <div className="drawer-b scroll">
+        <EmptyState title="상품을 찾을 수 없어요" sub="이미 지웠을 수 있어요. [닫기]를 눌러 목록으로 돌아가 주세요." />
+      </div>
+    </aside>
+  );
+}
+
 export default function ProductsPage() {
   const bp = useBreakpoint();
   const { id } = useParams();
@@ -125,7 +143,7 @@ export default function ProductsPage() {
               >
                 <td style={{ fontWeight: 800 }}>{p.name}</td>
                 <td>{p.spec || '-'}</td>
-                <td className="r num pp-cell">{won(p.price)}원</td>
+                <td className="r num" style={{ fontWeight: 800, whiteSpace: 'nowrap' }}>{won(p.price)}원</td>
                 <td>{p.active === false ? <span className="bd bd-off">판매중지</span> : <span className="bd bd-sale">판매중 ✓</span>}</td>
               </tr>
             ))}
@@ -173,7 +191,7 @@ export default function ProductsPage() {
   return (
     <>
       <div className="w-scroll scroll">{page}</div>
-      {id && selected && <EditPanel key={id} product={selected} onClose={closePanel} />}
+      {id && (selected ? <EditPanel key={id} product={selected} onClose={closePanel} /> : !d.loading && !d.error && <MissingPanel onClose={closePanel} />)}
     </>
   );
 }
