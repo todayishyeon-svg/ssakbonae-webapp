@@ -11,7 +11,6 @@ import { summarize } from './stats.js';
 import { exportRows, EXPORT_TEMPLATES } from './couriers.js';
 import { fillTemplate, smsHref } from './sms.js';
 import { trackingLink } from './tracking.js';
-import { classifyCustomerRows } from './customerImport.js';
 
 const SAMPLE = fileURLToPath(new URL('../../../design/data/sample-cafe24-orders.csv', import.meta.url));
 
@@ -113,21 +112,6 @@ describe('문자 · 배송조회', () => {
   });
   it('문자 링크', () => {
     expect(smsHref('010-1234-5678')).toBe('sms:01012345678');
-  });
-});
-
-describe('고객 일괄 등록', () => {
-  it('새 고객 · 이미 있는 고객 · 오류를 나눈다', () => {
-    const rows = [
-      ['이름', '연락처', '주소', '상세주소', '등급', '메모'],
-      ['김새로', '010-1111-2222', '', '', '', ''],
-      ['이있음', '01033334444', '', '', '', ''],
-      ['', '010-5555-6666', '', '', '', ''],
-      ['박짧음', '010-12', '', '', '', ''],
-    ];
-    const r = classifyCustomerRows(rows, [{ id: 'c1', phone: '010-3333-4444', phoneDigits: '01033334444' }]);
-    expect(r.map((x) => x.state)).toEqual(['ok', 'dup', 'bad', 'bad']);
-    expect(r[1].existingId).toBe('c1');
   });
 });
 

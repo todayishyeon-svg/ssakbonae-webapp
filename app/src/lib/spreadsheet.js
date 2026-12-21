@@ -15,7 +15,7 @@ export async function readSheetRows(file) {
   const { read, utils } = await import('xlsx');
   const buf = await file.arrayBuffer();
   const isCsv = /\.csv$/i.test(file.name) || file.type === 'text/csv';
-  const wb = isCsv ? read(decodeCsv(buf), { type: 'string', raw: true }) : read(buf, { type: 'array' });
+  const wb = isCsv ? read(decodeCsv(buf), { type: 'string', raw: true }) : read(buf, { type: 'array', dateNF: 'yyyy-mm-dd' }); // 엑셀 날짜 칸은 2026-01-15 모양 글자로
   const ws = wb.Sheets[wb.SheetNames[0]];
   const rows = utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', blankrows: false });
   return rows.map((r) => r.map((c) => String(c ?? '').trim()));

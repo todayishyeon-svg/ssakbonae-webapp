@@ -19,7 +19,7 @@ export function withDefaults(raw) {
     address: p.address || '',
     fontScale: FONT_SCALES.some((s) => s.value === p.fontScale) ? p.fontScale : 1,
     smsTemplates: { ...DEFAULT_SETTINGS.smsTemplates, ...(p.smsTemplates || {}) },
-    lastBackup: p.lastBackup || '', // 마지막 고객 백업 날짜 (YYYY-MM-DD)
+    lastCustomerBackupAt: p.lastCustomerBackupAt || p.lastBackup || '', // 마지막 고객 백업 날짜 (YYYY-MM-DD, 예전 이름 lastBackup도 읽음)
   };
 }
 

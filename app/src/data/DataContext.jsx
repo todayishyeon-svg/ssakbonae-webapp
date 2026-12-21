@@ -156,11 +156,6 @@ export function DataProvider({ children }) {
         return repo.add('customers', { registeredAt: todayStr(), ...data });
       },
       deleteCustomer: (id) => repo.remove('customers', id),
-      importCustomers: (adds, updates) =>
-        repo.batch([
-          ...adds.map((data) => ({ type: 'add', col: 'customers', data: { registeredAt: todayStr(), ...data, phoneDigits: digits(data.phone) } })),
-          ...updates.map(({ id, patch }) => ({ type: 'update', col: 'customers', id, patch: { ...patch, phoneDigits: digits(patch.phone) } })),
-        ]),
 
       /* ---- 상품 ---- */
       async saveProduct(form, id) {

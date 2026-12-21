@@ -1,88 +1,246 @@
-// S09 고객 목록 > 일괄 등록·백업 (/customers/bulk)
+// S09 고객 목록 > 일괄 등록·백업 (/customers/bulk): ① 양식 받기 ② 고객 파일 올리기 ③ 백업 받기
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
-import { Section } from '../../components/ui.jsx';
-import { useData } from '../../data/DataContext.jsx';
+import { Section, Spinner } from '../../components/ui.jsx';
+import ErrorBanner from '../../components/ErrorBanner.jsx';
 import { useFeedback } from '../../components/Feedback.jsx';
+import { batchWrite } from '../../data/repository.js';
 import { useBreakpoint } from '../../lib/useBreakpoint.js';
 import { readSheetRows } from '../../lib/spreadsheet.js';
-import { classifyCustomerRows, CUSTOMER_TEMPLATE_HEADERS } from '../../lib/customerImport.js';
+import { classifyCustomerFile, importOps, templateRows } from '../../lib/customerCsv.js';
 import { downloadCsv } from '../../lib/csv.js';
+import { toKoreanMessage } from '../../lib/firebaseErrors.js';
+import { gradeName } from '../../lib/customers.js';
 import { kDate } from '../../lib/format.js';
 import { useCustomerBackup, useCustomerData } from './CustomerParts.jsx';
 
+const CHUNK = 400; // 한 번에 저장하는 고객 수 (writeBatch 한 번)
+const SHOW = 100; // 미리보기에 그리는 줄 수
+
 const MODES = [
   { id: 'skip', label: '건너뛰기', desc: '이미 있는 고객 정보는 그대로 둬요' },
-  { id: 'overwrite', label: '새 정보로 바꾸기', desc: '파일에 적은 주소·등급·메모로 바꿔요' },
+  { id: 'overwrite', label: '덮어쓰기', desc: '파일에 값이 있는 칸만 새 값으로 바꿔요' },
 ];
 
-/** 고객 일괄 등록 · 백업 (S17) */
+const FILTERS = [
+  { id: 'all', label: '전체' },
+  { id: 'error', label: '오류' },
+  { id: 'warn', label: '경고' },
+];
+
+/** 줄의 색: 오류 빨강, 경고 노랑, 정상 초록, 이미 있는 고객(건너뜀) 회색 */
+function tone(r, mode) {
+  if (r.state === 'error') return 'bad';
+  if (r.warnings.length) return 'warn';
+  if (r.state === 'exist' && mode === 'skip') return 'dup';
+  return 'ok';
+}
+
+function StatusText({ r, mode }) {
+  if (r.state === 'error')
+    return (
+      <span className="st-bad">
+        <Icon name="alert" size={18} />
+        <span>오류: {r.errors.join(' · ')}</span>
+      </span>
+    );
+  const main =
+    r.state === 'new' ? (
+      <span className="st-ok">
+        <Icon name="check" size={18} stroke={3} />새 고객
+      </span>
+    ) : (
+      <span className="st-dup">
+        <Icon name="users" size={18} />
+        이미 있는 고객 · {mode === 'skip' ? '건너뛰어요' : '덮어써요'}
+      </span>
+    );
+  return (
+    <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      {main}
+      {r.warnings.map((w) => (
+        <span key={w} className="st-warn">
+          <Icon name="info" size={18} />
+          <span>{w}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function Preview({ rows, grades, mode, mobile }) {
+  const [filter, setFilter] = useState('all');
+  const counts = { all: rows.length, error: rows.filter((r) => r.state === 'error').length, warn: rows.filter((r) => r.state !== 'error' && r.warnings.length).length };
+  const list = rows.filter((r) => filter === 'all' || (filter === 'error' ? r.state === 'error' : r.state !== 'error' && r.warnings.length));
+  const shown = list.slice(0, SHOW);
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      <div className="chips" role="group" aria-label="미리보기 줄 거르기">
+        {FILTERS.map((f) => (
+          <button key={f.id} type="button" className={`chip ${filter === f.id ? 'on' : ''}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+            {f.label} <span className="num">{counts[f.id]}</span>
+          </button>
+        ))}
+      </div>
+      {mobile ? (
+        <ul className="stack-sm" style={{ gap: 8 }}>
+          {shown.map((r) => (
+            <li key={r.line} className={`bcard ${tone(r, mode)}`}>
+              <p style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                <b style={{ fontSize: '1.125rem' }}>{r.data.name || '(이름 없음)'}</b>
+                <span className="sub small num">{r.line}번째 줄</span>
+              </p>
+              <p className="num" style={{ fontSize: '1rem', color: 'var(--color-slate-700)' }}>
+                {r.data.phone || '(연락처 없음)'}
+                {r.data.address && ` · ${r.data.address}`}
+              </p>
+              <p style={{ fontSize: '1rem' }}>
+                <StatusText r={r} mode={mode} />
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="ptable-wrap">
+          <table className="t ptable">
+            <thead>
+              <tr>
+                <th>줄</th>
+                <th>이름</th>
+                <th>연락처</th>
+                <th>주소</th>
+                <th>회원등급</th>
+                <th>등록일</th>
+                <th>결과</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.line} className={`pr-${tone(r, mode)}`}>
+                  <td className="num">{r.line}</td>
+                  <td>{r.data.name || '(이름 없음)'}</td>
+                  <td className="num" style={{ whiteSpace: 'nowrap' }}>{r.data.phone || '-'}</td>
+                  <td>{[r.data.address, r.data.addressDetail].filter(Boolean).join(' ') || '-'}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{gradeName(grades, r.data.gradeId) || '-'}</td>
+                  <td className="num" style={{ whiteSpace: 'nowrap' }}>{r.data.registeredAt || '-'}</td>
+                  <td>
+                    <StatusText r={r} mode={mode} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {list.length > SHOW && <p className="sub small">외 {(list.length - SHOW).toLocaleString('ko-KR')}줄은 저장할 때 함께 처리해요.</p>}
+      {!list.length && <p className="sub small">해당하는 줄이 없어요.</p>}
+    </div>
+  );
+}
+
+/** 고객 일괄 등록 · 백업 */
 export default function CustomerBulk() {
   const bp = useBreakpoint();
   const navigate = useNavigate();
-  const { customers, grades, actions } = useData();
-  const { saved, showToast } = useFeedback();
-  // 백업은 Firestore의 진짜 고객으로 받는다 (일괄 등록은 아직 연결 전)
-  const real = useCustomerData();
-  const backup = useCustomerBackup(real.customers, real.grades, real.profile);
+  const { showToast, saved } = useFeedback();
+  const d = useCustomerData();
+  const backup = useCustomerBackup(d.customers, d.grades, d.profile);
   const inputRef = useRef(null);
   const [file, setFile] = useState(null);
-  const [rows, setRows] = useState(null);
+  const [sheet, setSheet] = useState(null); // 파일에서 읽은 2차원 배열
   const [mode, setMode] = useState('skip');
   const [over, setOver] = useState(false);
+  const [progress, setProgress] = useState(null); // { done, total }
+  const [failure, setFailure] = useState(null); // { done, total, message }
 
-  const result = useMemo(() => (rows ? classifyCustomerRows(rows, customers) : []), [rows, customers]);
-  const nNew = result.filter((r) => r.state === 'ok').length;
-  const nDup = result.filter((r) => r.state === 'dup').length;
-  const nErr = result.filter((r) => r.state === 'bad').length;
-  const willSave = nNew + (mode === 'overwrite' ? nDup : 0);
+  // 고객 목록이 바뀌면(저장 뒤 등) 다시 나눈다: 저장된 고객은 '이미 있는 고객'이 된다
+  const result = useMemo(() => (sheet ? classifyCustomerFile(sheet, d.customers, d.grades) : null), [sheet, d.customers, d.grades]);
+  const rows = result?.rows || [];
+  const nNew = rows.filter((r) => r.state === 'new').length;
+  const nExist = rows.filter((r) => r.state === 'exist').length;
+  const nErr = rows.filter((r) => r.state === 'error').length;
+  const willSave = nNew + (mode === 'overwrite' ? nExist : 0);
+  const saving = progress !== null;
+
+  const reset = () => {
+    setFile(null);
+    setSheet(null);
+    setFailure(null);
+    if (inputRef.current) inputRef.current.value = '';
+  };
 
   const load = async (f) => {
-    if (!f) return;
+    if (!f || saving) return;
+    if (!/\.(csv|xlsx|xls)$/i.test(f.name)) return showToast('엑셀(.xlsx)이나 .csv 파일만 올릴 수 있어요');
     try {
       const r = await readSheetRows(f);
       if (r.length < 2) return showToast('파일에 고객 줄이 없어요. 양식에 한 줄에 한 명씩 적어 주세요');
       setFile(f);
-      setRows(r);
+      setSheet(r);
+      setFailure(null);
     } catch {
-      showToast('파일을 읽지 못했어요. 1번에서 받은 양식(.csv)에 적어 주세요');
+      showToast('파일을 읽지 못했어요. 1번에서 받은 양식(.csv)이나 엑셀 파일로 다시 올려 주세요');
     }
   };
 
-  const gradeIdOf = (name) => grades.find((g) => g.name === name)?.id || grades[grades.length - 1]?.id || '';
-
   const submit = async () => {
-    if (!willSave) return showToast('등록할 고객이 없어요');
-    const toFields = (r) => ({ name: r.name, phone: r.phone, address: r.address, addressDetail: r.addressDetail, zipcode: '', gradeId: gradeIdOf(r.gradeName), memo: r.memo });
-    const adds = result.filter((r) => r.state === 'ok').map((r) => ({ ...toFields(r) }));
-    const updates = mode === 'overwrite' ? result.filter((r) => r.state === 'dup').map((r) => ({ id: r.existingId, patch: toFields(r) })) : [];
-    await actions.importCustomers(adds, updates);
-    saved(`고객 ${adds.length}명을 등록했어요${updates.length ? `, ${updates.length}명을 바꿨어요` : ''}`);
+    if (!willSave || saving) return;
+    const ops = importOps(rows, mode);
+    const total = ops.length;
+    let done = 0;
+    setFailure(null);
+    setProgress({ done, total });
+    try {
+      for (let i = 0; i < total; i += CHUNK) {
+        const part = ops.slice(i, i + CHUNK);
+        await batchWrite(part);
+        done += part.length;
+        setProgress({ done, total });
+      }
+    } catch (e) {
+      setProgress(null);
+      setFailure({ done, total, message: toKoreanMessage(e) });
+      return;
+    }
+    setProgress(null);
+    const nAdd = ops.filter((o) => o.type === 'set').length;
+    const nUpd = total - nAdd;
+    saved(`고객 ${nAdd.toLocaleString('ko-KR')}명을 등록했어요${nUpd ? `, ${nUpd.toLocaleString('ko-KR')}명을 바꿨어요` : ''}`);
     navigate('/customers', { replace: true });
   };
 
-  const template = () => downloadCsv([CUSTOMER_TEMPLATE_HEADERS, ['김영희', '010-1234-5678', '서울 강남구 테헤란로 152', '101동 1203호', grades[grades.length - 1]?.name || '', '배송 전 전화 주세요']], '싹보내_고객등록_양식.csv');
+  const template = () => downloadCsv(templateRows(), '싹보내_고객양식.csv');
+
+  if (d.loading) {
+    return (
+      <Page title="고객 일괄 등록·백업" back="/customers" narrow>
+        <Spinner />
+      </Page>
+    );
+  }
 
   return (
     <Page title="고객 일괄 등록·백업" back="/customers" narrow>
-      <Section n="1" title="양식 내려받기">
-        <p style={{ fontSize: 18 }}>엑셀에서 열어 고객을 한 줄에 한 명씩 적어 주세요.</p>
-        <p className="hint">이름과 연락처는 꼭 적어 주세요. 주소, 상세주소, 등급, 메모는 비워도 돼요.</p>
+      {d.error && <ErrorBanner error={d.error} onRetry={d.retry} />}
+      {bp === 'mobile' && (
+        <p className="mob-note">
+          <Icon name="info" size={22} />
+          <span>휴대폰에서도 할 수 있지만, 파일을 고르고 표를 보기에는 PC에서 하시면 더 편해요.</span>
+        </p>
+      )}
+
+      <Section n="1" title="양식 받기">
+        <p style={{ fontSize: '1.125rem' }}>엑셀에서 열어 고객을 한 줄에 한 명씩 적어 주세요. 예시 2줄은 지우고 쓰면 돼요.</p>
+        <p className="hint">이름과 연락처는 꼭 적어 주세요. 나머지 칸(우편번호, 주소, 상세주소, 회원등급, 등록일, 메모, 누적구매액, 구매횟수)은 비워도 돼요.</p>
         <button type="button" className="btn btn-sub btn-block" onClick={template}>
           <Icon name="download" size={22} />
-          양식 받기
+          양식 받기 (싹보내_고객양식.csv)
         </button>
       </Section>
 
       <Section n="2" title="고객 파일 올리기">
-        {bp === 'mobile' && (
-          <p className="mob-note">
-            <Icon name="info" size={22} />
-            <span>휴대폰에서는 파일 고르기가 어려울 수 있어요. PC에서 하시면 더 편해요.</span>
-          </p>
-        )}
         <input ref={inputRef} type="file" accept=".csv,.xlsx,.xls" hidden onChange={(e) => load(e.target.files?.[0])} />
         {!file ? (
           <button
@@ -104,97 +262,104 @@ export default function CustomerBulk() {
               <Icon name="upload" size={34} />
             </span>
             <span>
-              고객 파일(CSV)을
+              고객 파일(엑셀·CSV)을
               <br />
               여기에 놓거나 눌러서 고르세요
             </span>
-            <span className="sub small" style={{ fontWeight: 600 }}>1번에서 받은 양식에 적은 파일</span>
+            <span className="sub small" style={{ fontWeight: 600 }}>1번 양식이 아니어도 "고객명", "휴대폰" 같은 열 이름을 알아봐요</span>
           </button>
         ) : (
           <div className="stack" style={{ gap: 14 }}>
             <div className="filerow">
               <Icon name="sheet" size={24} />
               <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{file.name}</span>
-              <button
-                type="button"
-                className="link"
-                onClick={() => {
-                  setFile(null);
-                  setRows(null);
-                  inputRef.current.value = '';
-                }}
-              >
+              <button type="button" className="btn btn-quiet" onClick={reset} disabled={saving}>
                 다른 파일
               </button>
             </div>
-            <h3 className="t-sec" style={{ fontSize: 18 }}>미리보기</h3>
-            <ul className="stack-sm" style={{ gap: 8 }}>
-              {result.slice(0, 8).map((r) => (
-                <li key={r.line} className={`bcard ${r.state}`}>
-                  <p style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <b style={{ fontSize: 18 }}>{r.name || '(이름 없음)'}</b>
-                    <span className="sub small num">{r.line}번째 줄</span>
-                  </p>
-                  <p className="num" style={{ fontSize: '1rem', color: 'var(--color-slate-700)' }}>{r.phone || '(연락처 없음)'}</p>
-                  <p style={{ fontSize: 16 }}>
-                    {r.state === 'ok' && (
-                      <span className="st-ok">
-                        <Icon name="check" size={18} stroke={3} />
-                        {r.reason}
-                      </span>
-                    )}
-                    {r.state === 'dup' && (
-                      <span className="st-dup">
-                        <Icon name="users" size={18} />
-                        {r.reason}
-                      </span>
-                    )}
-                    {r.state === 'bad' && (
-                      <span className="st-bad">
-                        <Icon name="alert" size={18} />
-                        <span>오류: {r.reason}</span>
-                      </span>
-                    )}
-                  </p>
-                </li>
-              ))}
-            </ul>
-            {result.length > 8 && <p className="sub small">외 {result.length - 8}줄</p>}
-            <div className="bsum" role="group" aria-label={`새 고객 ${nNew}명, 이미 있는 고객 ${nDup}명, 오류 ${nErr}줄`}>
-              <div className="new">
-                <span className="k">새 고객</span>
-                <span className="v">{nNew}<small>명</small></span>
-              </div>
-              <div className="dup">
-                <span className="k">이미 있는 고객</span>
-                <span className="v">{nDup}<small>명</small></span>
-              </div>
-              <div className="bad">
-                <span className="k">오류</span>
-                <span className="v">{nErr}<small>줄</small></span>
-              </div>
-            </div>
-            {nErr > 0 && <p className="hint">오류 줄은 등록하지 않아요. 파일을 고쳐서 다시 올리면 돼요.</p>}
-            {nDup > 0 && (
-              <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
-                <legend className="lb" style={{ padding: 0, marginBottom: 10 }}>이미 있는 고객은 어떻게 할까요?</legend>
-                <div role="radiogroup" style={{ display: 'grid', gridTemplateColumns: bp === 'mobile' ? '1fr' : '1fr 1fr', gap: 10 }}>
-                  {MODES.map((m) => (
-                    <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} className={`radio ${mode === m.id ? 'on' : ''}`} style={{ minHeight: 84 }} onClick={() => setMode(m.id)}>
-                      <span className="rn">
-                        <span className="dot" />
-                        {m.label}
-                      </span>
-                      <span className="rd">{m.desc}</span>
-                    </button>
-                  ))}
+
+            {result.missing.length > 0 ? (
+              <p className="st-bad" role="alert" style={{ fontSize: '1.0625rem' }}>
+                <Icon name="alert" size={20} />
+                <span>
+                  {result.missing.join('·')} 열을 찾지 못했어요. 첫 줄에 "이름", "연락처"처럼 열 이름을 적어 주세요. 1번 양식을 쓰면 편해요.
+                </span>
+              </p>
+            ) : (
+              <>
+                <div className="bsum" role="group" aria-label={`새 고객 ${nNew}명, 이미 있는 고객 ${nExist}명, 오류 ${nErr}줄`}>
+                  <div className="new">
+                    <span className="k">새 고객</span>
+                    <span className="v">
+                      {nNew.toLocaleString('ko-KR')}
+                      <small>명</small>
+                    </span>
+                  </div>
+                  <div className="dup">
+                    <span className="k">이미 있는 고객</span>
+                    <span className="v">
+                      {nExist.toLocaleString('ko-KR')}
+                      <small>명</small>
+                    </span>
+                  </div>
+                  <div className="bad">
+                    <span className="k">오류</span>
+                    <span className="v">
+                      {nErr.toLocaleString('ko-KR')}
+                      <small>줄</small>
+                    </span>
+                  </div>
                 </div>
-              </fieldset>
+                <p className="sub small" style={{ fontWeight: 700 }}>
+                  새 고객 {nNew.toLocaleString('ko-KR')}명, 이미 있는 고객 {nExist.toLocaleString('ko-KR')}명, 오류 {nErr.toLocaleString('ko-KR')}줄
+                </p>
+                {nErr > 0 && <p className="hint">오류 줄은 저장하지 않아요. 파일을 고쳐서 다시 올리면 돼요.</p>}
+
+                <h3 className="t-sec" style={{ fontSize: '1.125rem' }}>미리보기</h3>
+                <Preview rows={rows} grades={d.grades} mode={mode} mobile={bp === 'mobile'} />
+
+                {nExist > 0 && (
+                  <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
+                    <legend className="lb" style={{ padding: 0, marginBottom: 10 }}>이미 있는 고객(같은 연락처)은 어떻게 할까요?</legend>
+                    <div role="radiogroup" style={{ display: 'grid', gridTemplateColumns: bp === 'mobile' ? '1fr' : '1fr 1fr', gap: 10 }}>
+                      {MODES.map((m) => (
+                        <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} className={`radio ${mode === m.id ? 'on' : ''}`} style={{ minHeight: 84 }} onClick={() => setMode(m.id)} disabled={saving}>
+                          <span className="rn">
+                            <span className="dot" />
+                            {m.label}
+                          </span>
+                          <span className="rd">{m.desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
+
+                {failure && (
+                  <div className="bk-fail" role="alert">
+                    <p style={{ fontWeight: 800 }}>
+                      {failure.total.toLocaleString('ko-KR')}명 중 {failure.done.toLocaleString('ko-KR')}명까지 저장하고 멈췄어요.
+                    </p>
+                    <p>{failure.message}</p>
+                    <p>저장된 고객은 다시 저장해도 건너뛰어요. 연결을 확인하고 [이어서 저장하기]를 누르거나 같은 파일을 다시 올려 주세요.</p>
+                  </div>
+                )}
+
+                {saving && (
+                  <div className="stack-sm" role="status" aria-live="polite">
+                    <p style={{ fontWeight: 800 }}>
+                      저장하는 중… {progress.done.toLocaleString('ko-KR')} / {progress.total.toLocaleString('ko-KR')}명
+                    </p>
+                    <progress className="bar" max={progress.total} value={progress.done} aria-label="저장 진행률" />
+                  </div>
+                )}
+
+                <button type="button" className="btn btn-primary btn-lg btn-block" onClick={submit} disabled={!willSave || saving}>
+                  <Icon name="save" size={24} />
+                  {saving ? '저장하는 중이에요' : willSave ? `고객 ${willSave.toLocaleString('ko-KR')}명 ${failure ? '이어서 저장하기' : '저장하기'}` : '저장할 고객이 없어요'}
+                </button>
+              </>
             )}
-            <button type="button" className="btn btn-primary btn-lg btn-block" onClick={submit} disabled={!willSave}>
-              <Icon name="save" size={24} />
-              {willSave ? `고객 ${willSave}명 저장하기` : '저장할 고객이 없어요'}
-            </button>
           </div>
         )}
       </Section>
@@ -206,9 +371,9 @@ export default function CustomerBulk() {
           {backup.last && <span className="sub small" style={{ fontWeight: 600 }}>({backup.days}일 전)</span>}
         </p>
         <p className="hint">
-          고객 <span className="num">{real.customers.length.toLocaleString('ko-KR')}</span>명의 이름, 연락처, 주소, 등급, 메모를 파일로 받아요. 30일이 지나면 고객 목록에서 알려 드려요.
+          고객 <span className="num">{d.customers.length.toLocaleString('ko-KR')}</span>명을 등록일 순으로 양식과 같은 열(이름, 연락처, 주소, 회원등급, 누적구매액 등)로 받아요. 30일이 지나면 고객 목록에서 알려 드려요.
         </p>
-        <button type="button" className="btn btn-sub btn-block" onClick={backup.run} disabled={!real.customers.length}>
+        <button type="button" className="btn btn-sub btn-block" onClick={backup.run} disabled={!d.customers.length}>
           <Icon name="download" size={22} />
           고객 전체 백업 받기
         </button>

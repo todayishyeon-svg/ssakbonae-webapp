@@ -8,7 +8,7 @@ export const DEFAULT_SETTINGS = {
   defaultCourierId: 'cr-cj',
   defaultShippingFee: 4000,
   fontScale: 1,
-  lastBackup: '',
+  lastCustomerBackupAt: '',
   cafe24Mapping: {},
   // 키 이름은 PRD 7-1(shipped·payment·thanks), 발송 안내 문구는 PRD 7-7
   smsTemplates: {

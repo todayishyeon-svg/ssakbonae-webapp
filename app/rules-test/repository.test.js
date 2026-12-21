@@ -164,4 +164,17 @@ describe.skipIf(!hasEmulator)('repository.js (에뮬레이터)', () => {
     await repo.update('customers', id, toCustomerDoc({ ...f, phone: '02-123-4567' }, { isNew: false }));
     expect(await repo.get('customers', id)).toMatchObject({ phone: '02-123-4567', phoneDigits: '021234567', totalAmount: 0 });
   });
+  it('고객 일괄 등록: importOps()의 새 고객·덮어쓰기가 보안 규칙을 통과한다', async () => {
+    const { classifyCustomerFile, importOps } = await import('../src/lib/customerCsv.js');
+    const grades = [{ id: 'g-basic', name: '일반회원', isDefault: true }];
+    const sheet = [['이름', '연락처', '메모'], ['일괄하나', '010-7000-0001', ''], ['일괄둘', '1070000002', '두 번째']];
+    const ids = await repo.batchWrite(importOps(classifyCustomerFile(sheet, [], grades, '2026-12-22').rows, 'skip'));
+    expect(ids).toHaveLength(2);
+    const saved = await repo.get('customers', ids[1]);
+    expect(saved).toMatchObject({ phoneDigits: '01070000002', totalAmount: 0, orderCount: 0, gradeId: 'g-basic' });
+    const again = classifyCustomerFile([['이름', '연락처', '메모'], ['일괄둘', '010-7000-0002', '바꾼 메모']], [{ ...saved, id: ids[1] }], grades, '2026-12-22');
+    expect(importOps(again.rows, 'skip')).toHaveLength(0); // 이미 저장된 고객은 건너뜀
+    await repo.batchWrite(importOps(again.rows, 'overwrite'));
+    expect(await repo.get('customers', ids[1])).toMatchObject({ memo: '바꾼 메모', name: '일괄둘', registeredAt: '2026-12-22' });
+  });
 });

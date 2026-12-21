@@ -9,10 +9,10 @@ import { count, remove, updateProfile } from '../../data/repository.js';
 import { useCollection } from '../../lib/useCollection.js';
 import { useFirestoreAction } from '../../lib/useFirestoreAction.js';
 import { useProfile } from '../../lib/useProfile.js';
-import { CUSTOMER_TEMPLATE_HEADERS } from '../../lib/customerImport.js';
 import { gradeClass, gradeName } from '../../lib/customers.js';
+import { backupRows } from '../../lib/customerCsv.js';
 import { downloadCsv } from '../../lib/csv.js';
-import { compactDate, daysBetween, formatPhone, josa, kDate, todayKST, won } from '../../lib/format.js';
+import { compactDate, daysBetween, josa, kDate, todayKST, won } from '../../lib/format.js';
 import { fillTemplate, telHref } from '../../lib/sms.js';
 
 export const GRADES_Q = { col: 'grades', orderBy: [['order', 'asc']] };
@@ -42,10 +42,10 @@ export function thanksMessage(profile, c) {
   return fillTemplate(profile.smsTemplates.thanks, { buyerName: c.name, payerName: c.name, totalAmount: c.totalAmount || 0 }, null, profile.farmName);
 }
 
-/** 고객 전체 백업 CSV: 30일이 지나면 목록 위에 알림 띠를 띄운다 */
+/** 고객 전체 백업 CSV(양식과 같은 열, 등록일 순): users/{uid}.lastCustomerBackupAt에 날짜를 남기고, 30일이 지나면 목록 위에 알림 띠를 띄운다 */
 export function useCustomerBackup(customers, grades, profile) {
   const { run } = useFirestoreAction();
-  const last = profile.lastBackup;
+  const last = profile.lastCustomerBackupAt;
   const days = last ? daysBetween(last) : null;
   return {
     last,
@@ -53,9 +53,8 @@ export function useCustomerBackup(customers, grades, profile) {
     due: customers.length > 0 && (days === null || days > 30),
     message: last ? `고객 백업을 받은 지 ${days}일이 지났어요. 휴대폰을 잃어버려도 괜찮도록 백업해 두세요.` : '아직 고객 백업을 받지 않았어요. 한 번 받아 두면 안심이에요.',
     async run() {
-      const rows = [CUSTOMER_TEMPLATE_HEADERS, ...customers.map((c) => [c.name, formatPhone(c.phone), c.address || '', c.addressDetail || '', gradeName(grades, c.gradeId), c.memo || ''])];
-      downloadCsv(rows, `싹보내_고객백업_${compactDate()}.csv`);
-      await run(() => updateProfile({ lastBackup: todayKST() }), { success: `고객 ${customers.length}명을 백업했어요` });
+      downloadCsv(backupRows(customers, grades), `싹보내_고객백업_${compactDate()}.csv`);
+      await run(() => updateProfile({ lastCustomerBackupAt: todayKST() }), { success: `고객 ${customers.length}명을 백업했어요` });
     },
   };
 }
