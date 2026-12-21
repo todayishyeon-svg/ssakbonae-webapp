@@ -118,6 +118,12 @@ export default function AddressField({ value, onChange, required = false, error,
           </p>
         )}
         {!error && <p className="hint">우편번호와 기본주소는 [주소 검색]으로만 넣을 수 있어요.</p>}
+        {!required && (zipcode || address) && (
+          <button type="button" className="btn btn-quiet" onClick={() => onChange({ zipcode: '', address: '', addressDetail: '' })}>
+            <Icon name="x" size={20} />
+            주소 지우기
+          </button>
+        )}
       </div>
       <div className="field">
         <label className="lb" htmlFor={`${uid}-det`}>

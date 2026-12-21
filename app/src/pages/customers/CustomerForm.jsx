@@ -1,5 +1,5 @@
 // S10 고객 등록·수정 (/customers/new, /customers/:id/edit, CUS-01·02·08)
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -44,6 +44,11 @@ function CustomerFields({ editing, d, title }) {
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !(k in p))));
   };
   const dup = findDuplicatePhone(d.customers, f.phone, editing?.id);
+
+  // 등급을 늦게 불러왔으면(오류 뒤 다시 불러오기 등) 비어 있는 등급 칸에 기본 등급을 채운다
+  useEffect(() => {
+    if (!f.gradeId && defaultGrade) setF((x) => (x.gradeId ? x : { ...x, gradeId: defaultGrade.id }));
+  }, [f.gradeId, defaultGrade]);
 
   const save = async () => {
     const e = validateCustomer(f);

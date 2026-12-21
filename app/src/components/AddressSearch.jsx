@@ -9,7 +9,7 @@ export function AddressFields({ zip, address, detail, onChange, error, detailErr
       value={{ zipcode: zip, address, addressDetail: detail }}
       error={error}
       detailError={detailError}
-      onChange={(p) => onChange(p.addressDetail !== undefined ? { detail: p.addressDetail } : { zip: p.zipcode, address: p.address })}
+      onChange={(p) => onChange({ ...(p.zipcode !== undefined && { zip: p.zipcode, address: p.address }), ...(p.addressDetail !== undefined && { detail: p.addressDetail }) })}
     />
   );
 }

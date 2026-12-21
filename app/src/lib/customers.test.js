@@ -36,6 +36,8 @@ describe('검색 (PRD 7-4)', () => {
     expect(matchCustomer(c, '5678')).toBe(true);
     expect(matchCustomer(c, '1234-5678')).toBe(true);
     expect(matchCustomer(c, '9999')).toBe(false);
+    expect(matchCustomer(c, '101')).toBe(true); // 동호수
+    expect(matchCustomer(c, '27')).toBe(true); // 번지
     expect(matchCustomer(c, '')).toBe(true);
   });
 });

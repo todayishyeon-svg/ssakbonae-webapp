@@ -69,14 +69,15 @@ export function findDuplicatePhone(customers, phone, exceptId) {
 }
 
 /**
- * 검색 (PRD 7-4): 이름·연락처·주소를 한 칸에서. 숫자(와 하이픈·띄어쓰기)만 넣으면 연락처 숫자로 비교한다("1234"만 쳐도 찾음).
+ * 검색 (PRD 7-4): 이름·연락처·주소를 한 칸에서. 숫자(와 하이픈·띄어쓰기)만 넣으면 연락처 숫자로도 비교한다("1234"만 쳐도 찾음).
+ * 숫자는 주소의 번지·동호수("27", "101")에도 맞춰 본다.
  */
 export function matchCustomer(c, query) {
   const q = (query || '').trim().toLowerCase();
   if (!q) return true;
   const phoneDigits = c.phoneDigits || onlyDigits(c.phone);
-  if (/^[\d\s-]+$/.test(q)) return phoneDigits.includes(onlyDigits(q));
   const text = c.searchText || makeSearchText(c.name, phoneDigits, c.address, c.addressDetail);
+  if (/^[\d\s-]+$/.test(q) && phoneDigits.includes(onlyDigits(q))) return true;
   return text.includes(q.replace(/\s+/g, ' '));
 }
 

@@ -206,7 +206,7 @@ export default function CustomerBulk() {
           {backup.last && <span className="sub small" style={{ fontWeight: 600 }}>({backup.days}일 전)</span>}
         </p>
         <p className="hint">
-          고객 <span className="num">{customers.length}</span>명의 이름, 연락처, 주소, 등급, 메모를 파일로 받아요. 30일이 지나면 고객 목록에서 알려 드려요.
+          고객 <span className="num">{real.customers.length.toLocaleString('ko-KR')}</span>명의 이름, 연락처, 주소, 등급, 메모를 파일로 받아요. 30일이 지나면 고객 목록에서 알려 드려요.
         </p>
         <button type="button" className="btn btn-sub btn-block" onClick={backup.run} disabled={!real.customers.length}>
           <Icon name="download" size={22} />

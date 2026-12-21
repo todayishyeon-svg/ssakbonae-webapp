@@ -1,4 +1,5 @@
 // S09·S10 고객 화면 부품: 데이터는 useCustomerData()(repository 구독)에서 받는다
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
 import { CallSmsButtons, EmptyState } from '../../components/ui.jsx';
@@ -110,11 +111,15 @@ export function CustomerDetail({ c, grades, profile, onDeleted }) {
   const navigate = useNavigate();
   const { run, busy } = useFirestoreAction();
   const { confirm } = useFeedback();
+  const [checking, setChecking] = useState(false); // 주문 수를 세는 동안 [삭제]를 막는다
   const tile = { background: 'var(--color-bg)', borderRadius: 12, padding: 12 };
 
   const askDelete = async () => {
+    if (checking) return;
+    setChecking(true);
     // 주문 이력: 고객 문서의 누적 횟수와 서버의 주문 수 중 큰 값 (서버를 못 보면 누적 횟수만)
     const counted = await count({ col: 'orders', where: [['customerId', '==', c.id]] }).catch(() => 0);
+    setChecking(false);
     const n = Math.max(c.orderCount || 0, counted);
     const yes = await confirm({
       title: `${josa(`${c.name}님`, '을/를')} 고객 목록에서 지울까요?`,
@@ -178,7 +183,7 @@ export function CustomerDetail({ c, grades, profile, onDeleted }) {
             <Icon name="edit" size={22} />
             수정
           </button>
-          <button type="button" className="btn btn-dline" onClick={askDelete} disabled={busy}>
+          <button type="button" className="btn btn-dline" onClick={askDelete} disabled={busy || checking}>
             <Icon name="trash" size={22} />
             삭제
           </button>
