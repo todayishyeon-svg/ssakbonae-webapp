@@ -11,7 +11,7 @@ import { readSheetRows } from '../../lib/spreadsheet.js';
 import { classifyCustomerRows, CUSTOMER_TEMPLATE_HEADERS } from '../../lib/customerImport.js';
 import { downloadCsv } from '../../lib/csv.js';
 import { kDate } from '../../lib/format.js';
-import { useCustomerBackup } from './CustomerParts.jsx';
+import { useCustomerBackup, useCustomerData } from './CustomerParts.jsx';
 
 const MODES = [
   { id: 'skip', label: '건너뛰기', desc: '이미 있는 고객 정보는 그대로 둬요' },
@@ -24,7 +24,9 @@ export default function CustomerBulk() {
   const navigate = useNavigate();
   const { customers, grades, actions } = useData();
   const { saved, showToast } = useFeedback();
-  const backup = useCustomerBackup();
+  // 백업은 Firestore의 진짜 고객으로 받는다 (일괄 등록은 아직 연결 전)
+  const real = useCustomerData();
+  const backup = useCustomerBackup(real.customers, real.grades, real.profile);
   const inputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [rows, setRows] = useState(null);
@@ -206,7 +208,7 @@ export default function CustomerBulk() {
         <p className="hint">
           고객 <span className="num">{customers.length}</span>명의 이름, 연락처, 주소, 등급, 메모를 파일로 받아요. 30일이 지나면 고객 목록에서 알려 드려요.
         </p>
-        <button type="button" className="btn btn-sub btn-block" onClick={backup.run} disabled={!customers.length}>
+        <button type="button" className="btn btn-sub btn-block" onClick={backup.run} disabled={!real.customers.length}>
           <Icon name="download" size={22} />
           고객 전체 백업 받기
         </button>

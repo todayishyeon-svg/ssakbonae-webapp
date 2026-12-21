@@ -24,7 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태 (2026-12-20)
 
-`app/`에 시안을 옮긴 React 앱이 있다. 16개 화면은 모두 있다. 설정 화면(S13 설정·회원등급·문자 템플릿, S16 택배사)만 Firestore에 연결됐고, 나머지는 아직 빈 저장소(pendingStore)를 쓴다.
+`app/`에 시안을 옮긴 React 앱이 있다. 16개 화면은 모두 있다. 설정 화면(S13 설정·회원등급·문자 템플릿, S16 택배사)과 고객 화면(S09 목록, S10 상세·등록·수정, 고객 백업)이 Firestore에 연결됐고, 나머지는 아직 빈 저장소(pendingStore)를 쓴다.
 
 - **저장소:** 두 갈래가 있다.
   - `data/repository.js`: 진짜 Firestore 계층이다. 로그인한 uid의 `users/{uid}/{customers|products|orders|grades|couriers}`만 다룬다.
@@ -37,6 +37,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `lib/useProfile.js`: `useProfile()` → `{profile:{farmName, ownerPhone, address, fontScale, smsTemplates}, loading, error, retry}`(빈 칸은 기본값). 글씨 크기는 `applyFontScale()`이 html font-size를 바꾸고, `AppLayout`의 `FontScaleSync`가 로그인 동안 적용한다.
   - `components/SmsButton.jsx`: 휴대폰은 `sms:` 링크, PC는 "문자 내용 복사" 버튼(`lib/sms.js`의 `canOpenSms`·`sendSms`).
   - 조사는 `lib/format.js`의 `josa(word, '을/를')`로 붙인다.
+  - `components/AddressField.jsx`: 주소 입력 공통 부품(`value={zipcode,address,addressDetail}`, `onChange(patch)`, `required`). [주소 검색]은 react-daum-postcode(모바일 전체 화면 레이어, 넓은 화면은 가운데 창), 우편번호·기본주소는 읽기 전용, 검색 뒤 상세주소로 커서, [상세주소 없음]은 '없음'을 넣는다. 주문 화면은 아직 `AddressSearch.jsx`의 `AddressFields`(같은 부품을 감싼 예전 이름)를 쓴다.
+  - `lib/customers.js`: 고객 문서 만들기(`toCustomerDoc`: phoneDigits·searchText, 새 고객은 누적값 0), 검사, 같은 연락처 찾기, 검색(`matchCustomer`), 정렬, 등급 배지. 고객 화면 데이터는 `pages/customers/CustomerParts.jsx`의 `useCustomerData()`.
   - `lib/useCollection.js`: `useCollection(query)` → `{data, loading, error, fromCache, retry}`. 오류가 나면 `components/ErrorBanner.jsx`(빨간 띠 + [다시 불러오기])를 보여 준다.
   - `lib/useFirestoreAction.js`: `run(task, {success})` → `{ok}`, 그리고 `busy`. 성공·실패·오프라인 토스트를 띄우고 두 번 눌러도 한 번만 실행한다. 실패해도 입력값은 건드리지 않는다.
   - `components/OfflineBanner.jsx`(`AppLayout`에 있음): 끊기면 맨 위에 고정 띠를 띄운다. 띠 높이는 `--offline-h`로 알려 머리글을 아래로 민다.
@@ -60,6 +62,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `src/lib/lib.test.js`: 카페24 파싱, 송장 CSV, 연락처, 날짜, 집계, 문자, 배송조회
   - `src/lib/format.test.js`: format.js, toKoreanMessage, josa
   - `src/lib/sms.test.js`: 치환어 채우기, PC 복사, 택배사 주소 검사
+  - `src/lib/customers.test.js`: 고객 문서, 검사, 검색, 정렬
   - `rules-test/`는 에뮬레이터가 없으면 건너뛴다.
 - `npm run test:rules`: Firestore 에뮬레이터를 켜서 `rules-test/`(보안 규칙 + repository.js)를 돌린다. 데모 프로젝트 `demo-ssakbonae`를 쓰고, 두 파일은 차례로 돈다.
   - `npx firebase-tools@14`를 받아 쓴다(최신 16은 Java 25 이상이 필요하고, 이 PC는 Java 21이다).
@@ -74,7 +77,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `split`: 태블릿·PC에서 화면이 스크롤을 직접 관리한다(목록|상세, 표+오른쪽 패널)
   - `fab`: 모바일 떠 있는 버튼. 없으면 "+ 주문", `{to, label}`이면 그 버튼, `false`면 숨김
 - `layouts/AppLayout.jsx`: `useBreakpoint()`(`lib/useBreakpoint.js`, 48em·80em = 768px·1280px)로 `MobileLayout`(아래 탭 5개 + 떠 있는 버튼) / `TabletLayout`(레일 96px) / `DesktopLayout`(사이드바 240px + 위 검색줄) 중 하나를 고른다. 지금 메뉴는 초록 + 굵기 800, 나머지는 회색 600.
-- `components/Page.jsx`: 모든 화면이 `<Page title back actions footer narrow>`를 쓴다. 모바일은 고정 머리글·고정 바닥 버튼, 태블릿·PC는 제목줄 버튼을 그린다. 설정의 글씨 크기(`zoom`)도 여기서 적용한다.
+- `components/Page.jsx`: 모든 화면이 `<Page title back actions footer narrow>`를 쓴다. 모바일은 고정 머리글·고정 바닥 버튼, 태블릿·PC는 제목줄 버튼을 그린다. 글씨 크기는 `AppLayout`의 `FontScaleSync`가 html font-size로 적용한다.
 - 문자 템플릿 키는 PRD 7-1대로 `shipped`·`payment`·`thanks`다. `{농가명}`은 `fillTemplate(tpl, order, courier, settings.farm)`이 채운다.
 - `data/DataContext.jsx`:
   - 모든 컬렉션을 `repo`로 구독하고, 데이터와 `actions`를 내준다.

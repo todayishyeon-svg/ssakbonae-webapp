@@ -1,25 +1,50 @@
+// S09·S10 고객 화면 부품: 데이터는 useCustomerData()(repository 구독)에서 받는다
 import { useNavigate } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
-import { CallSmsButtons, EmptyState, PayBadge, ShipBadge } from '../../components/ui.jsx';
-import { useData, gradeClass } from '../../data/DataContext.jsx';
+import { CallSmsButtons, EmptyState } from '../../components/ui.jsx';
 import { useFeedback } from '../../components/Feedback.jsx';
-import { CUSTOMER_TEMPLATE_HEADERS } from '../../lib/customerImport.js';
-import { downloadCsv } from '../../lib/csv.js';
-import { compactDate, daysBetween, kDate, todayStr, won } from '../../lib/format.js';
-import { isShipped, orderSummary, sortOrders } from '../../lib/orders.js';
-import { phoneFmt } from '../../lib/phone.js';
-import { telHref } from '../../lib/sms.js';
 import SmsButton from '../../components/SmsButton.jsx';
+import { count, remove, updateProfile } from '../../data/repository.js';
+import { useCollection } from '../../lib/useCollection.js';
+import { useFirestoreAction } from '../../lib/useFirestoreAction.js';
+import { useProfile } from '../../lib/useProfile.js';
+import { CUSTOMER_TEMPLATE_HEADERS } from '../../lib/customerImport.js';
+import { gradeClass, gradeName } from '../../lib/customers.js';
+import { downloadCsv } from '../../lib/csv.js';
+import { compactDate, daysBetween, formatPhone, josa, kDate, todayKST, won } from '../../lib/format.js';
+import { fillTemplate, telHref } from '../../lib/sms.js';
 
-export function gradeName(grades, id) {
-  return grades.find((g) => g.id === id)?.name || '등급 없음';
+export const GRADES_Q = { col: 'grades', orderBy: [['order', 'asc']] };
+
+/** 고객 화면들이 함께 쓰는 데이터: 고객·등급 구독 + 설정(문자 템플릿·농가명·백업 날짜) */
+export function useCustomerData() {
+  const customers = useCollection('customers');
+  const grades = useCollection(GRADES_Q);
+  const { profile, error: profileError, retry: retryProfile } = useProfile();
+  const error = customers.error || grades.error || profileError;
+  return {
+    customers: customers.data,
+    grades: grades.data,
+    profile,
+    loading: customers.loading || grades.loading,
+    error,
+    retry: () => {
+      if (customers.error) customers.retry();
+      if (grades.error) grades.retry();
+      if (profileError) retryProfile();
+    },
+  };
 }
 
-/** 고객 전체 백업 CSV (S17) */
-export function useCustomerBackup() {
-  const { customers, grades, settings, actions } = useData();
-  const { saved } = useFeedback();
-  const last = settings.lastBackup;
+/** [문자]에 넣을 감사 인사 (설정 > 문자 템플릿의 thanks) */
+export function thanksMessage(profile, c) {
+  return fillTemplate(profile.smsTemplates.thanks, { buyerName: c.name, payerName: c.name, totalAmount: c.totalAmount || 0 }, null, profile.farmName);
+}
+
+/** 고객 전체 백업 CSV: 30일이 지나면 목록 위에 알림 띠를 띄운다 */
+export function useCustomerBackup(customers, grades, profile) {
+  const { run } = useFirestoreAction();
+  const last = profile.lastBackup;
   const days = last ? daysBetween(last) : null;
   return {
     last,
@@ -27,16 +52,15 @@ export function useCustomerBackup() {
     due: customers.length > 0 && (days === null || days > 30),
     message: last ? `고객 백업을 받은 지 ${days}일이 지났어요. 휴대폰을 잃어버려도 괜찮도록 백업해 두세요.` : '아직 고객 백업을 받지 않았어요. 한 번 받아 두면 안심이에요.',
     async run() {
-      const rows = [CUSTOMER_TEMPLATE_HEADERS, ...customers.map((c) => [c.name, phoneFmt(c.phone), c.address || '', c.addressDetail || '', gradeName(grades, c.gradeId), c.memo || ''])];
+      const rows = [CUSTOMER_TEMPLATE_HEADERS, ...customers.map((c) => [c.name, formatPhone(c.phone), c.address || '', c.addressDetail || '', gradeName(grades, c.gradeId), c.memo || ''])];
       downloadCsv(rows, `싹보내_고객백업_${compactDate()}.csv`);
-      await actions.saveSettings({ lastBackup: todayStr() });
-      saved(`고객 ${customers.length}명을 백업했어요`);
+      await run(() => updateProfile({ lastBackup: todayKST() }), { success: `고객 ${customers.length}명을 백업했어요` });
     },
   };
 }
 
-export function BackupBanner() {
-  const bk = useCustomerBackup();
+export function BackupBanner({ customers, grades, profile }) {
+  const bk = useCustomerBackup(customers, grades, profile);
   if (!bk.due) return null;
   return (
     <div className="bk-banner" role="status">
@@ -64,8 +88,8 @@ export function CustomersEmpty() {
   );
 }
 
-export function CustomerCard({ c, active, onOpen }) {
-  const { grades } = useData();
+/** 목록 카드: 이름 + 등급 배지, 연락처, 주소 첫 줄, 오른쪽에 [전화] [문자] 원형 버튼 */
+export function CustomerCard({ c, grades, smsBody, active, onOpen }) {
   return (
     <li className={`ccard ${active ? 'on' : ''}`}>
       <button type="button" className="ccard-main" onClick={onOpen} aria-current={active ? 'true' : undefined}>
@@ -73,21 +97,38 @@ export function CustomerCard({ c, active, onOpen }) {
           {c.name}
           <span className={`gb ${gradeClass(grades, c.gradeId)}`}>{gradeName(grades, c.gradeId)}</span>
         </span>
-        <span className="ccard-sub num">{phoneFmt(c.phone)}</span>
-        <span className="ccard-sub">{c.address || '주소 없음'}</span>
+        <span className="ccard-sub num">{formatPhone(c.phone)}</span>
+        <span className="ccard-sub ellipsis">{c.address || '주소 없음'}</span>
       </button>
-      <CallSmsButtons phone={c.phone} />
+      <CallSmsButtons phone={c.phone} body={smsBody} />
     </li>
   );
 }
 
-/** 고객 상세 (S11) */
-export function CustomerDetail({ c }) {
+/** 고객 상세 (S10): 기본 정보, 메모, 누적 구매액·구매 횟수·최근 주문일, 주문 이력, [이 고객으로 주문 등록] [수정] [삭제] */
+export function CustomerDetail({ c, grades, profile, onDeleted }) {
   const navigate = useNavigate();
-  const { orders, grades, stats } = useData();
-  const st = stats.get(c.id) || { count: 0, amount: 0, last: '' };
-  const history = sortOrders(orders.filter((o) => o.customerId === c.id));
+  const { run, busy } = useFirestoreAction();
+  const { confirm } = useFeedback();
   const tile = { background: 'var(--color-bg)', borderRadius: 12, padding: 12 };
+
+  const askDelete = async () => {
+    // 주문 이력: 고객 문서의 누적 횟수와 서버의 주문 수 중 큰 값 (서버를 못 보면 누적 횟수만)
+    const counted = await count({ col: 'orders', where: [['customerId', '==', c.id]] }).catch(() => 0);
+    const n = Math.max(c.orderCount || 0, counted);
+    const yes = await confirm({
+      title: `${josa(`${c.name}님`, '을/를')} 고객 목록에서 지울까요?`,
+      body: n
+        ? `이 고객의 주문이 ${n.toLocaleString('ko-KR')}건 있어요. 주문은 그대로 남지만 주문에서 이 고객 정보를 볼 수 없게 돼요. 지우면 되돌릴 수 없어요.`
+        : '지운 고객은 되살릴 수 없어요.',
+      ok: '삭제',
+      danger: true,
+    });
+    if (!yes) return;
+    const { ok } = await run(() => remove('customers', c.id), { success: `${c.name}님을 지웠어요` });
+    if (ok) onDeleted?.();
+  };
+
   return (
     <div className="stack">
       <section className="card pad stack" style={{ gap: 14 }}>
@@ -100,66 +141,53 @@ export function CustomerDetail({ c }) {
             <Icon name="phone" size={22} />
             전화
           </a>
-          <SmsButton phone={c.phone} copyLabel="연락처 복사" />
+          <SmsButton phone={c.phone} body={thanksMessage(profile, c)} copyLabel="문자 내용 복사" />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(8.25rem, 1fr))', gap: 8 }}>
           <div style={tile}>
-            <p className="t-label" style={{ fontSize: 15 }}>누적 구매액</p>
-            <p className="num" style={{ fontSize: '1.25rem', fontWeight: 800 }}>{won(st.amount)}원</p>
+            <p className="t-label">누적 구매액</p>
+            <p className="num" style={{ fontSize: '1.25rem', fontWeight: 800 }}>{won(c.totalAmount)}원</p>
           </div>
           <div style={tile}>
-            <p className="t-label" style={{ fontSize: 15 }}>구매 횟수</p>
-            <p className="num" style={{ fontSize: '1.25rem', fontWeight: 800 }}>{st.count}번</p>
+            <p className="t-label">구매 횟수</p>
+            <p className="num" style={{ fontSize: '1.25rem', fontWeight: 800 }}>{(c.orderCount || 0).toLocaleString('ko-KR')}번</p>
           </div>
           <div style={tile}>
-            <p className="t-label" style={{ fontSize: 15 }}>최근 주문</p>
-            <p style={{ fontSize: '1.0625rem', fontWeight: 800 }}>{st.last ? kDate(st.last) : '없음'}</p>
+            <p className="t-label">최근 주문</p>
+            <p style={{ fontSize: '1.125rem', fontWeight: 800 }}>{c.lastOrderDate ? kDate(c.lastOrderDate) : '없음'}</p>
           </div>
         </div>
         <dl className="kv">
           <dt>연락처</dt>
-          <dd className="num">{phoneFmt(c.phone)}</dd>
+          <dd className="num">{formatPhone(c.phone)}</dd>
           <dt>주소</dt>
           <dd>{c.address ? `${c.zipcode ? `(${c.zipcode}) ` : ''}${c.address} ${c.addressDetail || ''}` : '없음'}</dd>
           <dt>등록일</dt>
           <dd>{c.registeredAt ? kDate(c.registeredAt) : '-'}</dd>
         </dl>
         <div className="memo-box">
-          <p className="t-label" style={{ fontSize: '0.9375rem', color: 'var(--color-amber-800)' }}>메모</p>
-          <p style={{ fontSize: '1.0625rem', whiteSpace: 'pre-wrap' }}>{c.memo || '메모가 없어요.'}</p>
+          <p className="t-label" style={{ color: 'var(--color-amber-800)' }}>메모</p>
+          <p style={{ whiteSpace: 'pre-wrap' }}>{c.memo || '메모가 없어요.'}</p>
         </div>
         <button type="button" className="btn btn-primary btn-block" onClick={() => navigate(`/orders/new?customer=${c.id}`)}>
           <Icon name="plus" size={22} />
           이 고객으로 주문 등록
         </button>
-        <button type="button" className="btn btn-quiet btn-block" onClick={() => navigate(`/customers/${c.id}/edit`)}>
-          <Icon name="edit" size={22} />
-          고객 정보 수정
-        </button>
+        <div className="row-btns">
+          <button type="button" className="btn btn-quiet" onClick={() => navigate(`/customers/${c.id}/edit`)}>
+            <Icon name="edit" size={22} />
+            수정
+          </button>
+          <button type="button" className="btn btn-dline" onClick={askDelete} disabled={busy}>
+            <Icon name="trash" size={22} />
+            삭제
+          </button>
+        </div>
       </section>
       <section className="stack-sm">
         <h3 className="t-sec">주문 이력</h3>
-        {history.length ? (
-          <ul className="card list-card">
-            {history.map((o) => (
-              <li key={o.id}>
-                <button type="button" className="row-link" style={{ minHeight: '4.5rem', gap: 10 }} onClick={() => navigate(`/orders/${o.id}`)}>
-                  <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <span className="sub small">{kDate(o.orderDate)}</span>
-                    <b style={{ fontSize: 17 }}>{orderSummary(o)}</b>
-                    <span style={{ display: 'flex', gap: '0.375rem', marginTop: 2 }}>
-                      <ShipBadge on={isShipped(o)} />
-                      <PayBadge on={o.paid} />
-                    </span>
-                  </span>
-                  <span className="num" style={{ fontSize: '1.125rem', fontWeight: 800 }}>{won(o.totalAmount)}원</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="card pad sub">아직 주문이 없어요.</p>
-        )}
+        {/* 주문 화면을 Firestore에 연결하는 단계에서 이 고객의 주문 목록을 붙인다 */}
+        <p className="card pad sub">아직 주문이 없어요.</p>
       </section>
     </div>
   );
@@ -168,7 +196,7 @@ export function CustomerDetail({ c }) {
 export function CustomerMissing() {
   const navigate = useNavigate();
   return (
-    <EmptyState sub="고객을 찾을 수 없어요.">
+    <EmptyState sub="고객을 찾을 수 없어요. 이미 지웠을 수 있어요.">
       <button type="button" className="btn btn-primary" onClick={() => navigate('/customers')}>
         고객 목록으로
       </button>

@@ -156,4 +156,12 @@ describe.skipIf(!hasEmulator)('repository.js (에뮬레이터)', () => {
     await vi.waitFor(() => expect(seen).toContain('햇살농원'));
     stop();
   });
+  it('고객 등록·수정: toCustomerDoc()이 만든 문서가 보안 규칙을 통과하고 누적값 0으로 시작한다', async () => {
+    const { toCustomerDoc, emptyCustomerForm } = await import('../src/lib/customers.js');
+    const f = { ...emptyCustomerForm('g-basic', '2026-12-21'), name: '김영희', phone: '010-1234-5678', address: '경북 청송군 사과길 27' };
+    const id = await repo.add('customers', toCustomerDoc(f, { isNew: true }));
+    expect(await repo.get('customers', id)).toMatchObject({ phoneDigits: '01012345678', totalAmount: 0, orderCount: 0, lastOrderDate: '', registeredAt: '2026-12-21' });
+    await repo.update('customers', id, toCustomerDoc({ ...f, phone: '02-123-4567' }, { isNew: false }));
+    expect(await repo.get('customers', id)).toMatchObject({ phone: '02-123-4567', phoneDigits: '021234567', totalAmount: 0 });
+  });
 });

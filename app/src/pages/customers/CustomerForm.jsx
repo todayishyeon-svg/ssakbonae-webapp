@@ -1,125 +1,140 @@
-// S10 고객 등록·수정 (/customers/new, /customers/:id/edit)
-import { useEffect, useState } from 'react';
+// S10 고객 등록·수정 (/customers/new, /customers/:id/edit, CUS-01·02·08)
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
-import { AddressFields } from '../../components/AddressSearch.jsx';
-import { EmptyState, TextField } from '../../components/ui.jsx';
-import { useData } from '../../data/DataContext.jsx';
+import AddressField from '../../components/AddressField.jsx';
+import ErrorBanner from '../../components/ErrorBanner.jsx';
+import { EmptyState, Spinner, TextField } from '../../components/ui.jsx';
 import { useFeedback } from '../../components/Feedback.jsx';
-import { digits } from '../../lib/format.js';
-import { isValidPhone, phoneFmt, PHONE_ERROR } from '../../lib/phone.js';
+import { add, update } from '../../data/repository.js';
+import { useFirestoreAction } from '../../lib/useFirestoreAction.js';
+import { customerToForm, emptyCustomerForm, findDuplicatePhone, toCustomerDoc, validateCustomer } from '../../lib/customers.js';
+import { formatPhone, todayKST } from '../../lib/format.js';
 import { scrollToFirstError } from '../orders/OrderForm.jsx';
+import { useCustomerData } from './CustomerParts.jsx';
 
 export default function CustomerForm() {
   const { id } = useParams();
-  const navigate = useNavigate();
-  const { customers, grades, orders, actions } = useData();
-  const { saved, confirm, showToast } = useFeedback();
-  const editing = id ? customers.find((c) => c.id === id) : null;
+  const d = useCustomerData();
+  const editing = id ? d.customers.find((c) => c.id === id) : null;
+  const title = id ? '고객 정보 수정' : '고객 등록';
 
-  const [f, setF] = useState(() =>
-    editing
-      ? { name: editing.name, phone: phoneFmt(editing.phone), zipcode: editing.zipcode || '', address: editing.address || '', addressDetail: editing.addressDetail || '', gradeId: editing.gradeId, memo: editing.memo || '' }
-      : { name: '', phone: '', zipcode: '', address: '', addressDetail: '', gradeId: grades[grades.length - 1]?.id || '', memo: '' },
-  );
-  const [errors, setErrors] = useState({});
-  const [tried, setTried] = useState(false);
-  const up = (p) => setF((x) => ({ ...x, ...p }));
-
-  const validate = () => {
-    const e = {};
-    if (!f.name.trim()) e.name = '이름을 넣어 주세요';
-    if (!isValidPhone(f.phone)) e.phone = PHONE_ERROR;
-    else {
-      const dup = customers.find((c) => c.id !== id && (c.phoneDigits || digits(c.phone)) === digits(f.phone));
-      if (dup) e.phone = `이미 등록된 연락처예요 (${dup.name}님). 고객 목록에서 찾아 주세요`;
-    }
-    return e;
-  };
-  useEffect(() => {
-    if (tried) setErrors(validate());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [f, tried]);
-
-  const save = async () => {
-    setTried(true);
-    const e = validate();
-    setErrors(e);
-    if (Object.keys(e).length) return scrollToFirstError();
-    const row = await actions.saveCustomer({ ...f, name: f.name.trim(), phone: phoneFmt(f.phone), addressDetail: f.addressDetail.trim(), memo: f.memo.trim() }, id);
-    saved();
-    navigate(`/customers/${id || row.id}`, { replace: true });
-  };
-
-  const remove = async () => {
-    const n = orders.filter((o) => o.customerId === id).length;
-    const ok = await confirm({
-      title: `${editing.name}님을 고객 목록에서 지울까요?`,
-      body: n ? `주문 ${n}건은 그대로 남아요. 고객 정보만 지워져요.` : '지운 고객은 되살릴 수 없어요.',
-      ok: '삭제',
-      danger: true,
-    });
-    if (!ok) return;
-    await actions.deleteCustomer(id);
-    showToast('고객을 지웠어요');
-    navigate('/customers', { replace: true });
-  };
-
-  if (id && !editing) {
+  if (d.loading || (id && !editing)) {
     return (
-      <Page title="고객 수정" back="/customers">
-        <EmptyState sub="고객을 찾을 수 없어요." />
+      <Page title={title} back={id ? `/customers/${id}` : '/customers'} narrow>
+        <ErrorBanner error={d.error} onRetry={d.retry} />
+        {d.loading ? <Spinner /> : <EmptyState sub="고객을 찾을 수 없어요. 이미 지웠을 수 있어요." />}
       </Page>
     );
   }
+  return <CustomerFields key={id || 'new'} editing={editing} d={d} title={title} />;
+}
+
+function CustomerFields({ editing, d, title }) {
+  const navigate = useNavigate();
+  const { run, busy } = useFirestoreAction();
+  const { confirm } = useFeedback();
+  const defaultGrade = d.grades.find((g) => g.isDefault) || d.grades[d.grades.length - 1];
+  const [f, setF] = useState(() => (editing ? customerToForm(editing) : emptyCustomerForm(defaultGrade?.id || '')));
+  const [errors, setErrors] = useState({});
+  // 고친 칸의 오류 문구는 바로 지운다
+  const up = (p) => {
+    setF((x) => ({ ...x, ...p }));
+    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !(k in p))));
+  };
+  const dup = findDuplicatePhone(d.customers, f.phone, editing?.id);
+
+  const save = async () => {
+    const e = validateCustomer(f);
+    setErrors(e);
+    if (Object.keys(e).length) return scrollToFirstError();
+
+    // 같은 연락처 고객이 있으면 저장 전에 묻는다 (CUS-08)
+    if (dup) {
+      const go = await confirm({
+        title: '같은 연락처 고객이 있어요',
+        body: `${dup.name}님(${formatPhone(dup.phone)})이 이미 이 연락처로 등록돼 있어요. 그 고객 정보로 갈까요?`,
+        ok: '그 고객 보기',
+        cancel: '닫기',
+      });
+      if (go) return navigate(`/customers/${dup.id}`);
+      const still = await confirm({
+        title: '같은 연락처로 한 명 더 저장할까요?',
+        body: '가족이 같은 번호를 쓰는 것처럼 꼭 필요할 때만 저장해 주세요.',
+        ok: '그래도 저장',
+        cancel: '저장 안 함',
+      });
+      if (!still) return;
+    }
+
+    const isNew = !editing;
+    const doc = toCustomerDoc(f, { isNew });
+    const { ok, result } = await run(() => (isNew ? add('customers', doc) : update('customers', editing.id, doc)), {
+      success: isNew ? `${doc.name}님을 등록했어요` : '고객 정보를 저장했어요',
+    });
+    if (ok) navigate(`/customers/${isNew ? result : editing.id}`, { replace: true });
+  };
 
   return (
     <Page
-      title={editing ? '고객 정보 수정' : '고객 등록'}
-      back={editing ? `/customers/${id}` : '/customers'}
+      title={title}
+      back={editing ? `/customers/${editing.id}` : '/customers'}
       narrow
       footer={
-        <div className="row-btns">
-          {editing && (
-            <button type="button" className="btn btn-dline" onClick={remove}>
-              <Icon name="trash" size={22} />
-              삭제
-            </button>
-          )}
-          <button type="button" className="btn btn-primary" onClick={save}>
-            <Icon name="save" size={22} />
-            저장하기
-          </button>
-        </div>
+        <button type="button" className="btn btn-primary btn-block btn-lg" onClick={save} disabled={busy}>
+          <Icon name="save" size={24} />
+          {busy ? '저장하고 있어요' : '저장하기'}
+        </button>
       }
     >
+      <ErrorBanner error={d.error} onRetry={d.retry} />
       <section className="fsec">
-        <TextField label="이름" required value={f.name} onChange={(v) => up({ name: v })} error={errors.name} />
-        <TextField label="연락처" required type="tel" inputMode="numeric" value={f.phone} onChange={(v) => up({ phone: phoneFmt(v) })} error={errors.phone} placeholder="010-0000-0000" />
-        <AddressFields
-          idPrefix="cf"
+        <TextField label="이름" required value={f.name} onChange={(v) => up({ name: v })} error={errors.name} maxLength={30} autoComplete="name" />
+        <TextField
+          label="연락처"
+          required
+          type="tel"
+          inputMode="numeric"
+          value={f.phone}
+          onChange={(v) => up({ phone: formatPhone(v) })}
+          error={errors.phone}
+          hint={dup ? `이미 ${dup.name}님이 이 연락처로 등록돼 있어요.` : '숫자만 넣으면 - 는 저절로 들어가요.'}
+          placeholder="010-0000-0000"
+          autoComplete="tel"
+        />
+        <AddressField
+          value={f}
+          onChange={(p) => up(p)}
           required={false}
-          zip={f.zipcode}
-          address={f.address}
-          detail={f.addressDetail}
-          onChange={(p) => up({ ...(p.zip !== undefined && { zipcode: p.zip, address: p.address }), ...(p.detail !== undefined && { addressDetail: p.detail }) })}
         />
         <div className="field">
-          <span className="lb" id="cf-grade">회원등급</span>
-          <div className="chips wrap" role="group" aria-labelledby="cf-grade">
-            {grades.map((g) => (
-              <button key={g.id} type="button" className={`chip ${f.gradeId === g.id ? 'on' : ''}`} aria-pressed={f.gradeId === g.id} onClick={() => up({ gradeId: g.id })}>
+          <span className="lb" id="cf-grade">
+            회원등급
+          </span>
+          <div className="chips wrap" role="radiogroup" aria-labelledby="cf-grade">
+            {d.grades.map((g) => (
+              <button key={g.id} type="button" role="radio" className={`chip ${f.gradeId === g.id ? 'on' : ''}`} aria-checked={f.gradeId === g.id} onClick={() => up({ gradeId: g.id })}>
                 {g.name}
               </button>
             ))}
           </div>
+          <p className="hint">처음에는 기본 등급{defaultGrade ? `(${defaultGrade.name})` : ''}이 골라져 있어요.</p>
         </div>
+        <TextField
+          label="등록일"
+          type="date"
+          value={f.registeredAt}
+          max={todayKST()}
+          onChange={(v) => up({ registeredAt: v })}
+          error={errors.registeredAt}
+          hint="처음에는 오늘 날짜예요. 예전 고객이면 바꿔 주세요."
+        />
         <div className="field">
           <label className="lb" htmlFor="cf-memo">
             메모<span className="opt">선택</span>
           </label>
-          <textarea id="cf-memo" className="in" value={f.memo} onChange={(e) => up({ memo: e.target.value })} placeholder="예: 부재 시 경비실, 단단한 사과 선호" />
+          <textarea id="cf-memo" className="in tpl-text" rows={3} value={f.memo} onChange={(e) => up({ memo: e.target.value })} placeholder="예: 부재 시 경비실, 단단한 사과 선호" />
         </div>
       </section>
     </Page>

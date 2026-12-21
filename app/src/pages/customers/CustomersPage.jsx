@@ -1,74 +1,90 @@
 // S09 고객 목록 · S10 고객 상세 (/customers, /customers/:id)
+// 고객·등급을 onSnapshot으로 구독해 메모리에 두고, 검색은 300ms 뒤 브라우저에서 거른다 (PRD 7-4)
 import { useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
-import { NoMatch, SearchBar } from '../../components/ui.jsx';
+import ErrorBanner from '../../components/ErrorBanner.jsx';
+import { NoMatch, SearchBar, Spinner } from '../../components/ui.jsx';
 import { useBreakpoint, useDebounced } from '../../lib/useBreakpoint.js';
-import { useData, gradeClass } from '../../data/DataContext.jsx';
-import { BackupBanner, CustomerCard, CustomerDetail, CustomerMissing, CustomersEmpty, gradeName } from './CustomerParts.jsx';
-import { digits, kDate, won } from '../../lib/format.js';
-import { phoneFmt } from '../../lib/phone.js';
+import { CUSTOMER_SORTS, gradeClass, gradeName, matchCustomer, sortCustomers } from '../../lib/customers.js';
+import { formatPhone, kDate, won } from '../../lib/format.js';
+import { BackupBanner, CustomerCard, CustomerDetail, CustomerMissing, CustomersEmpty, thanksMessage, useCustomerData } from './CustomerParts.jsx';
 
-function useCustomerList() {
-  const { customers, grades, stats } = useData();
+function useCustomerList(customers, grades) {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') || '';
   const grade = params.get('grade') || 'all';
-  const dq = useDebounced(q);
-  const set = (k, v) =>
+  const sort = CUSTOMER_SORTS.some((s) => s.id === params.get('sort')) ? params.get('sort') : 'name';
+  const dq = useDebounced(q, 300);
+  const set = (k, v, dflt = 'all') =>
     setParams(
       (p) => {
         const n = new URLSearchParams(p);
-        if (v && v !== 'all') n.set(k, v);
+        if (v && v !== dflt) n.set(k, v);
         else n.delete(k);
         return n;
       },
       { replace: true },
     );
 
-  const matched = useMemo(() => {
-    const t = dq.trim();
-    const d = digits(t);
-    return customers.filter((c) => !t || c.name.includes(t) || (c.address || '').includes(t) || (d.length >= 3 && (c.phoneDigits || digits(c.phone)).includes(d)));
-  }, [customers, dq]);
-
-  const list = useMemo(
-    () =>
-      matched
-        .filter((c) => grade === 'all' || c.gradeId === grade)
-        .sort((a, b) => (stats.get(b.id)?.amount || 0) - (stats.get(a.id)?.amount || 0) || a.name.localeCompare(b.name, 'ko')),
-    [matched, grade, stats],
-  );
-
+  const matched = useMemo(() => customers.filter((c) => matchCustomer(c, dq)), [customers, dq]);
+  const list = useMemo(() => sortCustomers(matched.filter((c) => grade === 'all' || c.gradeId === grade), sort), [matched, grade, sort]);
   const chips = [{ id: 'all', label: '전체', count: matched.length }, ...grades.map((g) => ({ id: g.id, label: g.name, count: matched.filter((c) => c.gradeId === g.id).length }))];
-  return { q, grade, list, chips, total: customers.length, setQ: (v) => set('q', v), setGrade: (v) => set('grade', v), reset: () => setParams({}, { replace: true }), search: params.toString() };
+
+  return {
+    q,
+    grade,
+    sort,
+    list,
+    chips,
+    total: customers.length,
+    setQ: (v) => set('q', v, ''),
+    setGrade: (v) => set('grade', v),
+    setSort: (v) => set('sort', v, 'name'),
+    reset: () => setParams({}, { replace: true }),
+    search: params.toString(),
+  };
 }
 
-function GradeChips({ cl }) {
+function Filters({ cl }) {
   return (
-    <div className="chips" role="group" aria-label="등급">
-      {cl.chips.map((g) => (
-        <button key={g.id} type="button" className={`chip ${cl.grade === g.id ? 'on' : ''}`} aria-pressed={cl.grade === g.id} onClick={() => cl.setGrade(g.id)}>
-          {g.label}
-          <span className="n num">{g.count}</span>
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="chips" role="group" aria-label="등급으로 거르기">
+        {cl.chips.map((g) => (
+          <button key={g.id} type="button" className={`chip ${cl.grade === g.id ? 'on' : ''}`} aria-pressed={cl.grade === g.id} onClick={() => cl.setGrade(g.id)}>
+            {g.label}
+            <span className="n num">{g.count}</span>
+          </button>
+        ))}
+      </div>
+      <div className="chips sort-chips" role="group" aria-label="정렬">
+        <span className="sort-lb">
+          <Icon name="sort" size={18} />
+          정렬
+        </span>
+        {CUSTOMER_SORTS.map((s) => (
+          <button key={s.id} type="button" className={`chip ${cl.sort === s.id ? 'on' : ''}`} aria-pressed={cl.sort === s.id} onClick={() => cl.setSort(s.id)}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 
-function ListBody({ cl, activeId, onOpen }) {
-  if (cl.total === 0) return <CustomersEmpty />;
+function ListBody({ cl, d, activeId, onOpen }) {
+  if (d.loading) return <Spinner />;
+  if (cl.total === 0) return d.error ? null : <CustomersEmpty />;
   if (cl.list.length === 0) return <NoMatch title="찾는 고객이 없어요" onReset={cl.reset} />;
   return (
     <>
       <p className="sub small">
-        <span className="num">{cl.list.length}</span>명
+        <span className="num">{cl.list.length.toLocaleString('ko-KR')}</span>명
       </p>
-      <ul className="stack-sm">
+      <ul className="stack-sm" aria-label="고객 목록">
         {cl.list.map((c) => (
-          <CustomerCard key={c.id} c={c} active={c.id === activeId} onOpen={() => onOpen(c)} />
+          <CustomerCard key={c.id} c={c} grades={d.grades} smsBody={thanksMessage(d.profile, c)} active={c.id === activeId} onOpen={() => onOpen(c)} />
         ))}
       </ul>
     </>
@@ -79,10 +95,13 @@ export default function CustomersPage() {
   const bp = useBreakpoint();
   const { id } = useParams();
   const navigate = useNavigate();
-  const { customers, grades, stats } = useData();
-  const cl = useCustomerList();
-  const c = id && customers.find((x) => x.id === id);
+  const d = useCustomerData();
+  const cl = useCustomerList(d.customers, d.grades);
+  const c = id && d.customers.find((x) => x.id === id);
   const qs = cl.search ? `?${cl.search}` : '';
+  const toList = () => navigate(`/customers${qs}`, { replace: true });
+  const detail = c ? <CustomerDetail c={c} grades={d.grades} profile={d.profile} onDeleted={toList} /> : d.loading ? <Spinner /> : <CustomerMissing />;
+  const banner = <ErrorBanner error={d.error} onRetry={d.retry} />;
 
   const headerActions = (
     <>
@@ -101,20 +120,22 @@ export default function CustomersPage() {
     if (id) {
       return (
         <Page title="고객 상세" back="/customers">
-          {c ? <CustomerDetail c={c} /> : <CustomerMissing />}
+          {banner}
+          {detail}
         </Page>
       );
     }
     return (
       <Page title="고객">
-        <BackupBanner />
+        {banner}
+        <BackupBanner customers={d.customers} grades={d.grades} profile={d.profile} />
         <button type="button" className="btn btn-quiet btn-block" onClick={() => navigate('/customers/bulk')}>
           <Icon name="sheet" size={22} />
           일괄 등록 · 백업
         </button>
         <SearchBar value={cl.q} onChange={cl.setQ} placeholder="이름, 연락처, 주소로 찾기" label="고객 검색" />
-        <GradeChips cl={cl} />
-        <ListBody cl={cl} onOpen={(x) => navigate(`/customers/${x.id}`)} />
+        <Filters cl={cl} />
+        <ListBody cl={cl} d={d} onOpen={(x) => navigate(`/customers/${x.id}`)} />
         <div style={{ height: 60 }} />
       </Page>
     );
@@ -129,18 +150,15 @@ export default function CustomersPage() {
         </div>
         <div className="split">
           <div className="split-list scroll">
-            <BackupBanner />
+            {banner}
+            <BackupBanner customers={d.customers} grades={d.grades} profile={d.profile} />
             <SearchBar value={cl.q} onChange={cl.setQ} placeholder="이름, 연락처, 주소" label="고객 검색" />
-            <GradeChips cl={cl} />
-            <ListBody cl={cl} activeId={id} onOpen={(x) => navigate(`/customers/${x.id}${qs}`, { replace: !!id })} />
+            <Filters cl={cl} />
+            <ListBody cl={cl} d={d} activeId={id} onOpen={(x) => navigate(`/customers/${x.id}${qs}`, { replace: !!id })} />
           </div>
           <div className="split-pane scroll">
-            {c ? (
-              <div style={{ maxWidth: 640 }}>
-                <CustomerDetail c={c} />
-              </div>
-            ) : id ? (
-              <CustomerMissing />
+            {id ? (
+              <div style={{ maxWidth: 640 }}>{detail}</div>
             ) : (
               <div className="empty" style={{ height: '100%', justifyContent: 'center' }}>
                 <Icon name="back" size={40} style={{ color: 'var(--color-slate-400)' }} />
@@ -154,22 +172,25 @@ export default function CustomersPage() {
     );
   }
 
-  const close = () => navigate(`/customers${qs}`);
+  // PC: 표(이름, 등급, 연락처, 주소, 등록일, 누적 구매액) + 오른쪽 상세 패널
   return (
     <>
       <div className="w-scroll scroll">
         <Page title="고객" actions={headerActions}>
-          <BackupBanner />
-          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ width: 400 }}>
+          {banner}
+          <BackupBanner customers={d.customers} grades={d.grades} profile={d.profile} />
+          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+            <div style={{ width: '25rem' }}>
               <SearchBar value={cl.q} onChange={cl.setQ} placeholder="이름, 연락처, 주소로 찾기" label="고객 검색" />
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <GradeChips cl={cl} />
+            <div className="stack-sm" style={{ flex: 1, minWidth: 0 }}>
+              <Filters cl={cl} />
             </div>
           </div>
-          {cl.total === 0 ? (
-            <CustomersEmpty />
+          {d.loading ? (
+            <Spinner />
+          ) : cl.total === 0 ? (
+            !d.error && <CustomersEmpty />
           ) : cl.list.length === 0 ? (
             <NoMatch title="찾는 고객이 없어요" onReset={cl.reset} />
           ) : (
@@ -187,13 +208,24 @@ export default function CustomersPage() {
                 </thead>
                 <tbody>
                   {cl.list.map((x) => (
-                    <tr key={x.id} className={x.id === id ? 'on' : ''} onClick={() => navigate(`/customers/${x.id}${qs}`)}>
+                    <tr
+                      key={x.id}
+                      className={x.id === id ? 'on' : ''}
+                      tabIndex={0}
+                      aria-selected={x.id === id}
+                      onClick={() => navigate(`/customers/${x.id}${qs}`)}
+                      onKeyDown={(e) => e.key === 'Enter' && navigate(`/customers/${x.id}${qs}`)}
+                    >
                       <td style={{ fontWeight: 800 }}>{x.name}</td>
-                      <td><span className={`gb ${gradeClass(grades, x.gradeId)}`}>{gradeName(grades, x.gradeId)}</span></td>
-                      <td className="num" style={{ whiteSpace: 'nowrap' }}>{phoneFmt(x.phone)}</td>
-                      <td style={{ maxWidth: 360 }}><span className="ellipsis">{x.address ? `${x.address} ${x.addressDetail || ''}` : '없음'}</span></td>
+                      <td>
+                        <span className={`gb ${gradeClass(d.grades, x.gradeId)}`}>{gradeName(d.grades, x.gradeId)}</span>
+                      </td>
+                      <td className="num" style={{ whiteSpace: 'nowrap' }}>{formatPhone(x.phone)}</td>
+                      <td style={{ maxWidth: '22.5rem' }}>
+                        <span className="ellipsis">{x.address ? `${x.address} ${x.addressDetail || ''}` : '없음'}</span>
+                      </td>
                       <td style={{ whiteSpace: 'nowrap' }}>{x.registeredAt ? kDate(x.registeredAt) : '-'}</td>
-                      <td className="r num" style={{ fontWeight: 800 }}>{won(stats.get(x.id)?.amount || 0)}원</td>
+                      <td className="r num" style={{ fontWeight: 800 }}>{won(x.totalAmount)}원</td>
                     </tr>
                   ))}
                 </tbody>
@@ -206,12 +238,12 @@ export default function CustomersPage() {
         <aside className="drawer" aria-label="고객 상세">
           <div className="drawer-h">
             <h2 className="t-sec">고객 상세</h2>
-            <button type="button" className="btn btn-quiet btn-sm" onClick={close}>
+            <button type="button" className="btn btn-quiet" onClick={toList}>
               <Icon name="x" size={20} />
               닫기
             </button>
           </div>
-          <div className="drawer-b scroll">{c ? <CustomerDetail c={c} /> : <CustomerMissing />}</div>
+          <div className="drawer-b scroll">{detail}</div>
         </aside>
       )}
     </>
