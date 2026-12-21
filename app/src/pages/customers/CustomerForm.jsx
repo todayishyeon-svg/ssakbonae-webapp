@@ -24,7 +24,7 @@ export default function CustomerForm() {
     return (
       <Page title={title} back={id ? `/customers/${id}` : '/customers'} narrow>
         <ErrorBanner error={d.error} onRetry={d.retry} />
-        {d.loading ? <Spinner /> : <EmptyState sub="고객을 찾을 수 없어요. 이미 지웠을 수 있어요." />}
+        {d.loading ? <Spinner /> : !d.error && <EmptyState sub="고객을 찾을 수 없어요. 이미 지웠을 수 있어요." />}
       </Page>
     );
   }
@@ -87,13 +87,20 @@ function CustomerFields({ editing, d, title }) {
       back={editing ? `/customers/${editing.id}` : '/customers'}
       narrow
       footer={
-        <button type="button" className="btn btn-primary btn-block btn-lg" onClick={save} disabled={busy}>
+        <button type="button" className="btn btn-primary btn-block btn-lg" onClick={save} disabled={busy || !!d.error}>
           <Icon name="save" size={24} />
           {busy ? '저장하고 있어요' : '저장하기'}
         </button>
       }
     >
       <ErrorBanner error={d.error} onRetry={d.retry} />
+      {d.error && (
+        // 고객 목록을 못 불러오면 같은 연락처 고객을 찾을 수 없어서 저장을 막는다
+        <p className="st-bad" role="alert" style={{ fontSize: '1.0625rem' }}>
+          <Icon name="alert" size={20} />
+          <span>고객 목록을 불러오지 못해서 같은 연락처 고객이 있는지 확인할 수 없어요. 위의 [다시 불러오기]를 누른 뒤 저장해 주세요.</span>
+        </p>
+      )}
       <section className="fsec">
         <TextField label="이름" required value={f.name} onChange={(v) => up({ name: v })} error={errors.name} maxLength={30} autoComplete="name" />
         <TextField

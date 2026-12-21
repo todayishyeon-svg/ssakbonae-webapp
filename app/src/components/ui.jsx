@@ -58,12 +58,12 @@ export function Money({ value, className = '' }) {
   );
 }
 
-export function NoMatch({ title, onReset }) {
+export function NoMatch({ title, sub = '검색어나 기간을 바꿔 보세요.', onReset }) {
   return (
     <div className="card nomatch">
       <Icon name="search" size={40} style={{ color: 'var(--color-slate-400)' }} />
       <p className="t-sec">{title}</p>
-      <p className="sub">검색어나 기간을 바꿔 보세요.</p>
+      <p className="sub">{sub}</p>
       {onReset && (
         <button type="button" className="btn btn-quiet" onClick={onReset}>
           <Icon name="x" size={20} />

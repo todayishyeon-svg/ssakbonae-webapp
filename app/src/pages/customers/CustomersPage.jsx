@@ -76,7 +76,7 @@ function Filters({ cl }) {
 function ListBody({ cl, d, activeId, onOpen }) {
   if (d.loading) return <Spinner />;
   if (cl.total === 0) return d.error ? null : <CustomersEmpty />;
-  if (cl.list.length === 0) return <NoMatch title="찾는 고객이 없어요" onReset={cl.reset} />;
+  if (cl.list.length === 0) return <NoMatch title="찾는 고객이 없어요" sub="다른 검색어를 넣거나 등급을 [전체]로 바꿔 보세요." onReset={cl.reset} />;
   return (
     <>
       <p className="sub small">
@@ -192,7 +192,7 @@ export default function CustomersPage() {
           ) : cl.total === 0 ? (
             !d.error && <CustomersEmpty />
           ) : cl.list.length === 0 ? (
-            <NoMatch title="찾는 고객이 없어요" onReset={cl.reset} />
+            <NoMatch title="찾는 고객이 없어요" sub="다른 검색어를 넣거나 등급을 [전체]로 바꿔 보세요." onReset={cl.reset} />
           ) : (
             <div className="tbox">
               <table className="t">

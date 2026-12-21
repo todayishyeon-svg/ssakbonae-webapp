@@ -66,4 +66,8 @@ describe('택배사 검사 (PRD 7-7)', () => {
   it('trackingLink는 숫자만 넣는다', () => {
     expect(trackingLink({ trackingUrl: `https://x.example/${SLOT}` }, '1234-5678').url).toBe('https://x.example/12345678');
   });
+  it('농가명을 안 적었으면 \'저희 농장\'으로 채운다', () => {
+    expect(fillTemplate('{주문자}님, {농가명}입니다.', { buyerName: '김영희' }, null, '')).toBe('김영희님, 저희 농장입니다.');
+    expect(fillTemplate('{농가명}', {}, null, { farmName: '  ' })).toBe('저희 농장');
+  });
 });
