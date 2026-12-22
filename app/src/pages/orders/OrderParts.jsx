@@ -218,7 +218,8 @@ export function OrderDetail({ o, onDeleted }) {
                 <span className="item-sub">{won(it.price * it.qty)}원</span>
               </div>
               <span className="item-s">
-                {it.spec} · {won(it.price)}원 × {it.qty}
+                {it.spec ? `${it.spec} · ` : ''}
+                {won(it.price)}원 × {it.qty}
               </span>
             </li>
           ))}
@@ -269,7 +270,7 @@ export function OrderDetail({ o, onDeleted }) {
             type="text"
             inputMode="numeric"
             value={trk}
-            onChange={(e) => setTrk(digits(e.target.value).slice(0, 13))}
+            onChange={(e) => setTrk(digits(e.target.value).slice(0, 14))}
             onKeyDown={(e) => e.key === 'Enter' && saveTracking()}
             placeholder="숫자만 넣어 주세요"
             autoComplete="off"

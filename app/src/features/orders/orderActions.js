@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../../data/DataContext.jsx';
 import { useFeedback } from '../../components/Feedback.jsx';
@@ -12,9 +13,12 @@ export function useOrderActions() {
   const { actions, orders } = useData();
   const { showToast, confirm, toast } = useFeedback();
   const navigate = useNavigate();
+  const running = useRef(false); // 빠르게 두 번 눌러도 한 번만 실행
 
   // 작업 실행 → 성공하면 되돌리기 토스트, 실패하면 오류 토스트. 되돌리기도 실패하면 알린다
   const withUndo = async (task, msg) => {
+    if (running.current) return false;
+    running.current = true;
     try {
       const undo = await task();
       const safeUndo = async () => {
@@ -30,6 +34,8 @@ export function useOrderActions() {
     } catch (error) {
       toast.error(toKoreanMessage(error));
       return false;
+    } finally {
+      running.current = false;
     }
   };
 

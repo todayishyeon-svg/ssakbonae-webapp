@@ -70,4 +70,11 @@ describe('택배사 검사 (PRD 7-7)', () => {
     expect(fillTemplate('{주문자}님, {농가명}입니다.', { buyerName: '김영희' }, null, '')).toBe('김영희님, 저희 농장입니다.');
     expect(fillTemplate('{농가명}', {}, null, { farmName: '  ' })).toBe('저희 농장');
   });
+  it('치환어 뒤 조사를 채운 말에 맞춘다', () => {
+    expect(fillTemplate('{택배사}로 보냈어요', { courierName: 'CJ대한통운' })).toBe('CJ대한통운으로 보냈어요');
+    expect(fillTemplate('{택배사}로 보냈어요', { courierName: '로젠택배' })).toBe('로젠택배로 보냈어요');
+    expect(fillTemplate('{택배사}으로', { courierName: '한진택배' })).toBe('한진택배로');
+    expect(fillTemplate('{주문자}님, {농가명}입니다', { buyerName: '김영희' }, null, '싹보내')).toBe('김영희님, 싹보내입니다');
+    expect(fillTemplate('{택배사}로', { courierName: 'CJ' })).toBe('CJ로');
+  });
 });

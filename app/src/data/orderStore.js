@@ -1,7 +1,7 @@
 // 주문 쓰기 (PRD 7-1 orders, ORD-01·02·04·05·07·09, SHP-03).
 // 주문을 저장·수정·삭제할 때 고객 누적값(totalAmount·orderCount·lastOrderDate)을 같은 writeBatch에서 함께 고친다.
 // 누적 금액·횟수는 increment로 차이만큼 더하거나 빼고, 최근 주문일은 남은 주문에서 다시 구한다.
-import { batchWrite, newId } from './repository.js';
+import { batchWrite, listOnce, newId } from './repository.js';
 import { customerDeltas, lastOrderDateAfter, newOrderDefaults } from '../lib/orders.js';
 import { todayKST } from '../lib/format.js';
 
@@ -51,11 +51,13 @@ export async function saveOrder({ doc, prev, newCustomer, orders, customers }) {
 /** 주문 여러 건 지우기 + 고객 누적값 빼기. 되돌리기 함수를 돌려준다 */
 export async function deleteOrders(list, { orders, customers }) {
   await batchWrite([...list.map((o) => ({ type: 'delete', col: 'orders', id: o.id })), ...customerOps({ before: list, orders, customers })]);
+  // 되돌릴 때는 그 사이 바뀐 주문·고객(다른 기기에서 지운 고객 등)을 다시 읽어서 계산한다. 못 읽으면 지울 때의 목록을 쓴다
   return async () => {
-    const left = orders.filter((o) => !list.some((x) => x.id === o.id));
+    const [nowOrders, nowCustomers] = await Promise.all([listOnce('orders').catch(() => orders), listOnce('customers').catch(() => customers)]);
+    const left = nowOrders.filter((o) => !list.some((x) => x.id === o.id));
     await batchWrite([
       ...list.map(({ id, createdAt, updatedAt, ...data }) => ({ type: 'set', col: 'orders', id, data })),
-      ...customerOps({ after: list, orders: left, customers }),
+      ...customerOps({ after: list, orders: left, customers: nowCustomers }),
     ]);
   };
 }

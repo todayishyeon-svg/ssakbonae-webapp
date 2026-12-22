@@ -31,12 +31,22 @@ function FontScaleSync() {
   return null;
 }
 
+/** 다른 화면으로 가면 맨 위부터 보여 준다 (휴대폰은 창 전체가 스크롤된다. 저장 뒤 상세 화면이 아래에서 열리지 않게) */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 /** 화면 폭에 맞는 레이아웃을 고른다: 모바일 0~767 · 태블릿 768~1279 · PC 1280~ (PRD 5-1) */
 export default function AppLayout() {
   const bp = useBreakpoint();
   return (
     <>
       <FontScaleSync />
+      <ScrollToTop />
       <OfflineBanner />
       {bp === 'desktop' ? <DesktopLayout /> : bp === 'tablet' ? <TabletLayout /> : <MobileLayout />}
     </>

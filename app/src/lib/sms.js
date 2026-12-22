@@ -1,5 +1,5 @@
 // 문자·전화 (PRD 7-7). 휴대폰은 기본 문자앱을 열고, PC는 문자앱이 없으니 문자 내용을 복사한다.
-import { digits, formatPhone, won } from './format.js';
+import { digits, formatPhone, josa, won } from './format.js';
 import { trackingLink } from './tracking.js';
 
 /** 문자 템플릿에 넣을 수 있는 치환어 (S13 문자 템플릿 버튼 순서) */
@@ -54,7 +54,16 @@ export async function sendSms(phone, body, toast) {
 }
 
 /** 치환어 채우기 (PRD 7-7 fill). 한글 이름도 되도록 중괄호 안 아무 글자나 받는다. 모르는 치환어는 그대로 둔다 */
-export const fill = (tpl, values) => (tpl || '').replace(/\{([^{}]+)\}/g, (m, k) => (values[k] ?? m));
+// 치환어 바로 뒤의 조사는 채운 말에 맞춘다: "{택배사}로" → "CJ대한통운으로", "{주문자}를" → "김영희를"
+// ('이/가'는 "이에요"와 헷갈려서 바꾸지 않는다. 채운 말이 한글로 끝나지 않으면 그대로 둔다)
+const PARTICLES = { 으로: '으로/로', 로: '으로/로', 을: '을/를', 를: '을/를', 은: '은/는', 는: '은/는', 과: '과/와', 와: '과/와' };
+export const fill = (tpl, values) =>
+  (tpl || '').replace(/\{([^{}]+)\}(으로|로|을|를|은|는|과|와)?/g, (m, k, p) => {
+    const v = values[k];
+    if (v == null) return m;
+    if (!p) return v;
+    return /[가-힣]$/.test(v) ? josa(v, PARTICLES[p]) : v + p;
+  });
 
 /** 주문 한 건으로 치환어 값을 만든다. farm은 농가명 글자나 { name } / { farmName }.
  *  농가명을 아직 안 적었으면 "김영희님, 입니다."처럼 어색해지지 않게 '저희 농장'을 넣는다 */

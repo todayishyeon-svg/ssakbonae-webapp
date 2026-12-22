@@ -47,7 +47,10 @@ export default function OrdersPage() {
 /** 목록·주문 정보를 못 불러왔을 때 빨간 띠 + [다시 불러오기] */
 function OrderErrors({ ol }) {
   const d = useData();
-  return <ErrorBanner error={ol.error || d.error} onRetry={() => (ol.error ? ol.retry() : d.retry())} />;
+  return <ErrorBanner error={ol.error || d.error} onRetry={() => {
+        if (ol.error) ol.retry();
+        if (d.error) d.retry();
+      }} />;
 }
 
 function SelectAllLine({ ol, s }) {
@@ -370,7 +373,7 @@ function DesktopOrders({ id }) {
         <aside className="drawer" aria-label="주문 상세">
           <div className="drawer-h">
             <h2 className="t-sec">주문 상세</h2>
-            <button type="button" className="btn btn-quiet btn-sm" onClick={close}>
+            <button type="button" className="btn btn-quiet" onClick={close}>
               <Icon name="x" size={20} />
               닫기
             </button>
