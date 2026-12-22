@@ -13,7 +13,7 @@ import { useData } from '../../data/DataContext.jsx';
 import { useFeedback } from '../../components/Feedback.jsx';
 import { useFirestoreAction } from '../../lib/useFirestoreAction.js';
 import { useBreakpoint } from '../../lib/useBreakpoint.js';
-import { digits, josa, todayKST, won } from '../../lib/format.js';
+import { digits, todayKST, won } from '../../lib/format.js';
 import { fullAddress, PAYER_MAX, sortOrders } from '../../lib/orders.js';
 import { findDuplicatePhone, toCustomerDoc } from '../../lib/customers.js';
 import { phoneFmt } from '../../lib/phone.js';
@@ -60,6 +60,7 @@ function CloneFields({ src }) {
   const [done, setDone] = useState(saved?.done || []); // [{ id, name, phone, addr }]
   const [errors, setErrors] = useState({});
   const [sheet, setSheet] = useState(null); // 'customers' | 'recent'
+  const [cancelling, setCancelling] = useState(''); // [취소] 두 번 눌러도 한 번만
 
   // 새로 고침해도 입력이 남도록 임시 저장 (앱 안에서 다른 화면으로 떠나면 지운다)
   useEffect(() => {
@@ -67,8 +68,8 @@ function CloneFields({ src }) {
   }, [r, payer, paid, asCustomer, done, draftKey]);
   useEffect(() => () => sessionStorage.removeItem(draftKey), [draftKey]);
 
-  // 다른 기기에서 지운 주문은 목록에서도 뺀다
-  const doneLive = done.filter((x) => orders.some((o) => o.id === x.id));
+  // 방금 저장한 줄은 구독이 따라오기 전에도 바로 보여 준다 (다른 곳에서 지운 줄은 [취소] 때 정리)
+  const doneLive = done;
 
   const recent = useMemo(() => {
     const seen = new Set();
@@ -122,7 +123,7 @@ function CloneFields({ src }) {
       }
     }
     const name = r.receiverName.trim();
-    const extra = receiverCustomer ? ` ${josa(name, '을/를')} 고객으로도 저장했어요` : already ? ' 이미 고객 목록에 있는 분이라 고객은 새로 만들지 않았어요' : '';
+    const extra = receiverCustomer ? ` ${name}님을 고객으로도 저장했어요` : already ? ' 이미 고객 목록에 있는 분이라 고객은 새로 만들지 않았어요' : '';
     const { ok, result } = await run(() => actions.saveClone({ draft, receiver: r, paid, payerName: payer, receiverCustomer }), {
       success: next ? `${name}님 주문을 등록했어요.${extra}` : `같은 주문으로 ${doneLive.length + 1}건 등록했어요.${extra}`,
     });
@@ -147,14 +148,18 @@ function CloneFields({ src }) {
   };
 
   const cancelDone = async (x) => {
-    const ok = await confirm({ title: `${x.name}님 주문을 지울까요?`, body: '방금 복제한 주문만 지우고, 주문자 누적 구매액도 그만큼 되돌려요. 원래 주문은 그대로예요.', ok: '삭제', danger: true });
+    if (cancelling) return;
+    const ok = await confirm({ title: `${x.name}님 주문을 지울까요?`, body: '방금 복제한 주문만 지우고, 주문자 누적 구매액도 그만큼 되돌려요. 원래 주문은 그대로예요. 받는 분을 고객으로 저장했다면 고객은 남아 있어요.', ok: '삭제', danger: true });
     if (!ok) return;
+    setCancelling(x.id);
     try {
       await actions.cancelClone(x.id);
       setDone((xs) => xs.filter((y) => y.id !== x.id));
       showToast(`${x.name}님 주문을 지웠어요`);
     } catch (err) {
       toast.error(toKoreanMessage(err));
+    } finally {
+      setCancelling('');
     }
   };
 
@@ -169,7 +174,7 @@ function CloneFields({ src }) {
       <dl className="kv">
         <dt>주문자</dt>
         <dd>
-          {draft.buyerName} <span className="num sub" style={{ fontWeight: 600 }}>{phoneFmt(draft.buyerPhone)}</span>
+          {draft.buyerName} <span className="num sub" style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{phoneFmt(draft.buyerPhone)}</span>
         </dd>
       </dl>
       <ul className="src-items">
@@ -210,7 +215,7 @@ function CloneFields({ src }) {
               <b style={{ fontSize: '1.125rem' }}>{x.name}</b>
               <span className="sub small ellipsis">{x.addr}</span>
             </span>
-            <button type="button" className="btn btn-quiet" onClick={() => cancelDone(x)} aria-label={`${x.name}님 주문 취소`}>
+            <button type="button" className="btn btn-quiet" onClick={() => cancelDone(x)} disabled={!!cancelling} aria-label={`${x.name}님 주문 취소`}>
               취소
             </button>
           </li>

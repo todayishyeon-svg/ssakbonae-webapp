@@ -56,7 +56,8 @@ function fromCopy(o, customers) {
   const base = fromOrder(o);
   const c = customers.find((x) => x.id === o.customerId);
   const blankRecv = { receiverName: '', receiverPhone: '', receiverZip: '', receiverAddress: '', receiverAddressDetail: '', deliveryMemo: '' };
-  const buyerAddr = c ? { buyerZip: c.zipcode || '', buyerAddress: c.address || '', buyerAddressDetail: c.addressDetail || '' } : {};
+  // 고객 카드에 주소가 있을 때만 그 주소로 (없으면 원본 주문의 주소를 그대로)
+  const buyerAddr = c?.address ? { buyerZip: c.zipcode || '', buyerAddress: c.address, buyerAddressDetail: c.addressDetail || '' } : {};
   return { ...base, ...buyerAddr, ...(base.sameAsBuyer ? {} : blankRecv), deliveryMemo: '', orderDate: todayKST(), paid: false, copiedFrom: o.id };
 }
 

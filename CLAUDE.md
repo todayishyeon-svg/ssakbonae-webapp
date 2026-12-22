@@ -22,9 +22,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 위 규칙이 PRD와 다르면 위 규칙을 따른다. 예를 들어 PRD에는 "디자인 단계 localStorage → 배포 단계 Firestore", HTML 시안(`design/*.html`), TypeScript·CSS Modules 선택지가 있지만, 업무 데이터는 처음부터 Firestore에만 둔다.
 - 화면의 모양은 Claude Design 시안(artifact `089daaa1-25c4-4245-931e-e1bcd925ad59`: 모바일 390, 태블릿 820, PC 1440)을 따른다. 시안에서는 주 버튼이 검정이다(PRD는 초록). 색은 tokens.css 변수로만 바꾼다.
 
-## 현재 상태 (2026-12-20)
+## 현재 상태 (2026-12-22)
 
-`app/`에 시안을 옮긴 React 앱이 있다. 16개 화면은 모두 있다. 설정 화면(S13 설정·회원등급·문자 템플릿, S16 택배사)과 고객 화면(S09 목록, S10 상세·등록·수정, 일괄 등록·백업 `/customers/bulk`), 상품 화면(S11 목록, S12 등록·수정), 주문 화면(S03 목록, S04 등록·수정, S05 상세)이 Firestore에 연결됐다. 주문 복제(S15)·카페24 가져오기(S06)의 저장(`actions.addOrders`·`importOrders`)은 아직 "다음 단계에서 연결해요" 오류를 낸다.
+`app/`에 시안을 옮긴 React 앱이 있다. 16개 화면은 모두 있다. 설정 화면(S13 설정·회원등급·문자 템플릿, S16 택배사)과 고객 화면(S09 목록, S10 상세·등록·수정, 일괄 등록·백업 `/customers/bulk`), 상품 화면(S11 목록, S12 등록·수정), 주문 화면(S03 목록, S04 등록·수정, S05 상세, S15 복제)이 Firestore에 연결됐다. 카페24 가져오기(S06)의 저장(`actions.importOrders`)은 아직 "다음 단계에서 연결해요" 오류를 낸다.
 
 - **저장소:**
   - `data/repository.js`: 진짜 Firestore 계층이다. 로그인한 uid의 `users/{uid}/{customers|products|orders|grades|couriers}`만 다룬다.
@@ -32,7 +32,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     - query는 `'orders'` 또는 `{col, where:[[f,op,v]], orderBy:[[f,'desc']], limit}`이다.
     - 로그인 전이면 요청하지 않고 code `unauthenticated` 오류를 낸다. 다섯 컬렉션 밖이면 `invalid-argument`다.
     - 오프라인이면 쓰기는 서버 응답을 기다리지 않는다. 나중에 거절되면 `ssakbonae:sync-error` 이벤트가 오고, `Feedback.jsx`가 토스트로 보여 준다.
-  - `data/orderStore.js`: 주문 쓰기. `saveOrder({doc, prev, newCustomer, orders, customers})`는 주문 + 고객 누적값(totalAmount·orderCount는 `inc`로 차이만큼, lastOrderDate는 남은 주문에서 다시)을 writeBatch 한 번에, 새 고객 등록(ORD-09)도 같은 batch에. `deleteOrders`·`patchOrders`는 되돌리기 함수를 돌려준다. 지운 고객은 건너뛴다.
+  - `data/orderStore.js`: 주문 쓰기. `saveOrder({doc, prev, newCustomer, orders, customers})`는 주문 + 고객 누적값(totalAmount·orderCount는 `inc`로 차이만큼, lastOrderDate는 남은 주문에서 다시)을 writeBatch 한 번에, 새 고객 등록(ORD-09)도 같은 batch에. `alsoCustomer`는 주문과 별개로 같은 batch에 등록할 고객(복제 화면의 받는 사람, 누적값 0). `deleteOrders`·`patchOrders`는 되돌리기 함수를 돌려준다. 지운 고객은 건너뛴다.
   - `data/DataContext.jsx`: 로그인한 동안 5개 컬렉션과 `users/{uid}`를 구독해 `{orders, customers, products, grades, couriers, settings, loading, error, retry, actions}`를 준다. 주문 목록은 따로 `useOrderList`가 orderDate 범위 쿼리(`orderRangeQuery`)로 구독한다.
 - **화면에서 쓰는 도구:**
   - `lib/useProfile.js`: `useProfile()` → `{profile:{farmName, ownerPhone, address, fontScale, smsTemplates, lastCustomerBackupAt}, loading, error, retry}`(빈 칸은 기본값). 글씨 크기는 `applyFontScale()`이 html font-size를 바꾸고, `AppLayout`의 `FontScaleSync`가 로그인 동안 적용한다.
@@ -43,6 +43,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `lib/customerCsv.js`: 고객 파일(양식·올리기·백업이 같은 10개 열). 열 이름 별칭(`CUSTOMER_ALIASES`), 줄 검사 `parseCustomerRow`(앞자리 0 복구, 날짜 여러 모양, 없는 등급 → 기본 등급 경고), `classifyCustomerFile`(new/exist/error, 파일 안 중복은 아래 줄 오류), `importOps(rows, 'skip'|'overwrite')`(덮어쓰기는 파일에 값이 있는 칸만), `backupRows`. 화면은 400건씩 `batchWrite`하고 진행률을 보여 준다. 백업 날짜는 `users/{uid}.lastCustomerBackupAt`.
   - `lib/products.js`: 상품 가격 칸(`priceInput`, 0 이상 정수), 검사, 문서(`toProductDoc`: searchText), 검색(`matchProduct`: 상품명·규격, 띄어쓰기 무시), 정렬(판매중 먼저 가나다, 판매중지는 아래). 화면 부품은 `pages/products/ProductParts.jsx`(`useProductData`, 등록·수정 칸과 버튼을 주는 `useProductEditor`). PC는 `/products/:id`에서 표 + 오른쪽 수정 패널, 휴대폰·태블릿은 `/products/:id/edit`로 보낸다.
   - `lib/orders.js`: 주문 폼 검사 `validateOrderForm`, 문서 `toOrderDoc(form, customerId)`(받는 사람=주문자면 주문자 값, totalAmount 계산, searchText), `customerDeltas`·`lastOrderDateAfter`, `needsAddressCheck`(카페24 + 상세주소 "카페24 원본" → 노란 "주소 확인"), `courierOptions`(기본 택배사 먼저). 주문 상태 버튼은 `features/orders/orderActions.js`(5초 되돌리기 + 한국어 오류 토스트).
+  - `features/orders/cloneOrder.js`: 주문 복제(PRD 7-10). `makeCloneDraft(src)`(주문자·상품·배송비·총금액만 structuredClone, 나머지는 처음 값, 입금자명은 원본, `copiedFrom`), `cloneOrderDoc`, `validateCloneReceiver`, `saveOneClone`(saveOrder로 저장), `cancelClone`(deleteOrders). 화면은 `pages/orders/OrderClone.jsx`, [바꾸기]는 `/orders/new?copy=원본id`(일반 폼, 새 주문으로 저장). 상세의 원본 링크는 `OrderParts.jsx`의 `CopiedFrom`, 목록·표의 [복제]는 `CloneButton`.
   - `lib/useCollection.js`: `useCollection(query)` → `{data, loading, error, fromCache, retry}`. 오류가 나면 `components/ErrorBanner.jsx`(빨간 띠 + [다시 불러오기])를 보여 준다.
   - `lib/useFirestoreAction.js`: `run(task, {success})` → `{ok}`, 그리고 `busy`. 성공·실패·오프라인 토스트를 띄우고 두 번 눌러도 한 번만 실행한다. 실패해도 입력값은 건드리지 않는다.
   - `components/OfflineBanner.jsx`(`AppLayout`에 있음): 끊기면 맨 위에 고정 띠를 띄운다. 띠 높이는 `--offline-h`로 알려 머리글을 아래로 민다.
@@ -68,6 +69,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `src/lib/sms.test.js`: 치환어 채우기, PC 복사, 택배사 주소 검사
   - `src/lib/customers.test.js`: 고객 문서, 검사, 검색, 정렬
   - `src/lib/orders.test.js`: 주문 문서·검사, 고객 누적값 변화, 기간 쿼리
+  - `src/features/orders/cloneOrder.test.js`: 복제 초안 깊은 복사·처음 값·받는 사람 검사
   - `src/lib/products.test.js`: 상품 가격 칸, 검사, 검색, 정렬
   - `src/lib/customerCsv.test.js`: 고객 파일 검사·덮어쓰기·백업, EUC-KR CSV·.xlsx 읽기
   - `rules-test/`는 에뮬레이터가 없으면 건너뛴다.
@@ -86,7 +88,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `layouts/AppLayout.jsx`: `useBreakpoint()`(`lib/useBreakpoint.js`, 48em·80em = 768px·1280px)로 `MobileLayout`(아래 탭 5개 + 떠 있는 버튼) / `TabletLayout`(레일 96px) / `DesktopLayout`(사이드바 240px + 위 검색줄) 중 하나를 고른다. 지금 메뉴는 초록 + 굵기 800, 나머지는 회색 600.
 - `components/Page.jsx`: 모든 화면이 `<Page title back actions footer narrow>`를 쓴다. 모바일은 고정 머리글·고정 바닥 버튼, 태블릿·PC는 제목줄 버튼을 그린다. 글씨 크기는 `AppLayout`의 `FontScaleSync`가 html font-size로 적용한다.
 - 문자 템플릿 키는 PRD 7-1대로 `shipped`·`payment`·`thanks`다. `{농가명}`은 `fillTemplate(tpl, order, courier, settings.farm)`이 채운다.
-- `data/DataContext.jsx`의 `actions`: 주문 저장(`saveOrder`), 상태 변경(`setShipped`·`setPaid`·`saveTracking`·`patchOrders`, 운송장 저장 → 발송완료), `deleteOrders`. 상태 변경·삭제는 5초 되돌리기용 `undo` 함수를 돌려준다.
+- `data/DataContext.jsx`의 `actions`: 주문 저장(`saveOrder`), 복제(`saveClone`·`cancelClone`), 상태 변경(`setShipped`·`setPaid`·`saveTracking`·`patchOrders`, 운송장 저장 → 발송완료), `deleteOrders`. 상태 변경·삭제는 5초 되돌리기용 `undo` 함수를 돌려준다.
 - `components/ConfirmDialog.jsx`: [확인] true, [취소] false, 바깥 누르기·Esc null.
 - 문자 템플릿의 치환어 바로 뒤 조사(로/으로, 을/를, 은/는, 과/와)는 `lib/sms.js`의 `fill`이 채운 말에 맞춘다.
 - 공통 부품(`components/`): `Button`(primary·secondary·danger·dangerLine·quiet), `TextField`·`Field`, `SearchBar`, `Toggle`·`ShipToggle`·`PayToggle`, `StatusBadge`·`ShipBadge`·`PayBadge`, `BottomSheet`(모바일 시트, 넓은 화면은 가운데 창)·`Modal`, `ConfirmDialog`, `EmptyState`, `Spinner`. `ui.jsx`는 이들을 다시 내보내고 `Select`·`Checkbox`·`Money`·`NoMatch`·`CallSmsButtons`·`Steps`·`Section`을 둔다.
@@ -115,7 +117,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **검색(§7-4):** `onSnapshot`으로 구독해 메모리에 두고, 300ms 뒤 브라우저에서 거른다. 연락처는 숫자만 비교한다(`phoneDigits.includes()`). 각 문서에 `searchText`를 미리 만들어 둔다.
 - **주문:**
   - 상품 정보 `items[] = {productId, name, spec, price, qty}`는 주문할 때 복사한다. 상품을 고쳐도 지난 주문은 바뀌지 않는다.
-  - 고객 누적값(`totalAmount`, `orderCount`, `lastOrderDate`)은 주문 저장·수정·삭제와 같은 `writeBatch`에서 함께 고친다(`data/orderStore.js`). 복제·카페24 가져오기도 연결할 때 같은 방식을 쓴다.
+  - 고객 누적값(`totalAmount`, `orderCount`, `lastOrderDate`)은 주문 저장·수정·삭제와 같은 `writeBatch`에서 함께 고친다(`data/orderStore.js`). 복제도 같은 함수를 쓰고, 카페24 가져오기도 연결할 때 같은 방식을 쓴다.
 - **날짜:** `orderDate`는 한국 시간 `YYYY-MM-DD` 문자열로, 일·주·월 범위 조회에 쓴다. `orderedAt`은 정렬용 Timestamp다. 주는 월요일에 시작한다. `createdAt`과 `updatedAt`은 `serverTimestamp()`로 쓴다.
 - **주문 복제(§7-10):** 주문자와 상품만 `structuredClone`으로 복사한다. 상태·입금·택배사는 처음 값으로 되돌리고 `copiedFrom`을 남긴다. 원본 주문은 바꾸지 않는다.
 - **카페24 가져오기(§7-5):**
