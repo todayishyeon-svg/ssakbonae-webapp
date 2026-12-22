@@ -54,7 +54,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `lib/useFirestoreAction.js`: `run(task, {success})` → `{ok, result}`, 그리고 `busy`. `success`는 문구나 `(result) => 문구`. 성공·실패·오프라인 토스트를 띄우고 두 번 눌러도 한 번만 실행한다. 실패해도 입력값은 건드리지 않는다.
   - `components/OfflineBanner.jsx`(`AppLayout`에 있음): 끊기면 맨 위에 고정 띠를 띄운다. 띠 높이는 `--offline-h`로 알려 머리글을 아래로 민다.
 - **로그인:** Google 로그인(Firebase Auth)이 된다.
-  - `app/AuthProvider.jsx`: `useAuth()` → `{user:{uid,name,email,photoURL}, loading, signIn(mode), signOut, authError, setup, retrySetup}`. `signIn('popup')`은 PC, `signIn('redirect')`는 모바일·태블릿이고, 팝업이 막히면 redirect로 다시 한다.
+  - `app/AuthProvider.jsx`: `useAuth()` → `{user:{uid,name,email,photoURL}, loading, signIn(mode), signOut, authError, setup, retrySetup}`. 로그인 화면은 `preferredSignInMode()`를 쓴다: 터치 휴대폰·태블릿이고 앱 주소가 `authDomain`과 같을 때(`canUseRedirect()`)만 redirect, 그 밖(PC, localhost 개발 서버 등)은 popup. 팝업이 막히면 redirect가 되는 주소에서만 redirect로 다시 한다.
   - `app/ProtectedRoute.jsx`: 로그인 전이면 `/login?next=원래주소`로 보낸다.
   - 로그인 풀림: 이 탭에서 [로그아웃]을 누르지 않았는데 user가 null이 되면(다른 탭 로그아웃, 토큰 갱신 실패) `useAuth().sessionExpired`가 켜지고, 로그인 화면(`SessionExpiredNotice`)이 "로그인이 풀렸어요"를 보여 준다. 다시 로그인하면 꺼진다. `GuestOnly`는 로그인한 채 `/login`에 오면 `next`(없으면 `/`)로 보낸다.
   - 로그인하면 `data/userSetup.js`의 `ensureUserSetup()`이 `users/{uid}`가 없을 때만 writeBatch 한 번으로 문서·등급 2개(`g-basic` 일반회원 isDefault, `g-regular` 정회원)·택배사 5곳(`cr-cj` 등, CJ isDefault)을 만든다. 15초 안에 끝나지 않거나 실패하면 오류 화면과 [다시 시도]를 보여 준다.
@@ -121,7 +121,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **보안 규칙(§7-2):** 본인만 읽고 쓴다. 고객은 이름과 `phoneDigits`(`^0[0-9]{8,10}$`)를, 주문은 `shipStatus`와 정수 `totalAmount`를 검사한다.
   - 색인: orders(orderDate 내림차순), (shipStatus, orderDate), (paid, orderDate), (cafe24OrderNo)
 - **로그인(§7-3):**
-  - 모바일·태블릿은 `signInWithRedirect`, PC는 `signInWithPopup`. 로그인 유지는 getAuth() 기본값(indexedDB, LOCAL)을 쓴다. `setPersistence(browserLocalPersistence)`로 바꾸면 다른 탭 로그아웃이 전해지지 않아서 뺐다.
+  - 모바일·태블릿은 `signInWithRedirect`, PC는 `signInWithPopup`. 단 redirect는 앱 주소 = `authDomain`일 때만 된다(크롬이 남의 주소 저장소를 막음). localhost에서는 늘 popup이고, 배포하면 `VITE_FIREBASE_AUTH_DOMAIN`을 배포 주소로 맞춰야 휴대폰 redirect가 된다(Firebase redirect 모범 사례). 로그인 유지는 getAuth() 기본값(indexedDB, LOCAL)을 쓴다. `setPersistence(browserLocalPersistence)`로 바꾸면 다른 탭 로그아웃이 전해지지 않아서 뺐다.
   - 카카오톡 같은 인앱 브라우저는 "크롬이나 사파리로 열어 주세요" 안내를 띄운다.
   - 첫 로그인 때 `users/{uid}` 문서, 기본 등급 2개(일반회원, 정회원), 기본 택배사 5곳을 만든다.
 - **오프라인(§7-9):** Firestore `persistentLocalCache`를 쓴다. 날짜는 `lib/format.js`의 `todayKST()`·`toKSTDate()`, 금액은 `formatWon()`, 연락처는 `formatPhone()`·`onlyDigits()`, 검색 문자열은 `makeSearchText(...)`를 쓴다. 입력 중인 주문 폼만 `sessionStorage`에 저장한다.

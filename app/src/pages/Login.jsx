@@ -3,21 +3,20 @@ import { useEffect, useState } from 'react';
 import Icon, { GoogleG } from '../components/Icon.jsx';
 import Button from '../components/Button.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { useAuth } from '../app/AuthProvider.jsx';
+import { preferredSignInMode, useAuth } from '../app/AuthProvider.jsx';
 import { useBreakpoint } from '../lib/useBreakpoint.js';
 import { isInAppBrowser } from '../lib/inAppBrowser.js';
 import { isSilentAuthError, toKoreanMessage } from '../lib/firebaseErrors.js';
 
-/** PC는 팝업, 모바일·태블릿은 페이지 이동(redirect)으로 로그인 (AUTH-01) */
+/** 로그인 창(팝업). 휴대폰·태블릿이고 앱 주소가 authDomain과 같을 때만 페이지 이동(redirect) (AUTH-01, preferredSignInMode) */
 function GoogleButton() {
   const { signIn } = useAuth();
   const toast = useToast();
-  const bp = useBreakpoint();
   const [busy, setBusy] = useState(false);
   const onClick = async () => {
     setBusy(true);
     try {
-      await signIn(bp === 'desktop' ? 'popup' : 'redirect');
+      await signIn(preferredSignInMode());
     } catch (e) {
       if (!isSilentAuthError(e)) toast.error(toKoreanMessage(e));
     } finally {

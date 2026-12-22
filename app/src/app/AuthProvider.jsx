@@ -20,6 +20,23 @@ import { isSilentAuthError } from '../lib/firebaseErrors.js';
 import { AUTH_LOST_EVENT } from '../lib/authLost.js';
 
 
+/**
+ * redirect 로그인은 앱 주소와 authDomain(로그인 도우미 주소)이 같을 때만 쓴다.
+ * 다르면(localhost, 기본 xxx.firebaseapp.com과 다른 배포 주소) 크롬이 남의 주소 저장소를 막아서
+ * 로그인하고 돌아와도 로그인이 안 된 채로 남는다 (Firebase "redirect 로그인 모범 사례", 2026-12-22 확인).
+ */
+export function canUseRedirect() {
+  return !!auth && typeof window !== 'undefined' && auth.config?.authDomain === window.location.host;
+}
+
+/** 휴대폰·태블릿(손가락 터치 기기) + redirect를 쓸 수 있을 때만 'redirect', 그 밖은 'popup' (PRD 7-3) */
+export function preferredSignInMode() {
+  if (typeof window === 'undefined') return 'popup';
+  const touch = window.matchMedia?.('(pointer: coarse)').matches;
+  const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  return touch && mobileUa && canUseRedirect() ? 'redirect' : 'popup';
+}
+
 const Ctx = createContext(null);
 
 export function AuthProvider({ children }) {
@@ -101,7 +118,8 @@ export function AuthProvider({ children }) {
     try {
       return await signInWithPopup(auth, googleProvider);
     } catch (e) {
-      if (e?.code === 'auth/popup-blocked') return signInWithRedirect(auth, googleProvider);
+      // 팝업이 막혔을 때 redirect로 다시 하는 것도 redirect가 되는 주소에서만 (아니면 팝업 차단을 풀라고 안내)
+      if (e?.code === 'auth/popup-blocked' && canUseRedirect()) return signInWithRedirect(auth, googleProvider);
       throw e;
     }
   }, []);
