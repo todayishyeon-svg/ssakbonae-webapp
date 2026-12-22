@@ -137,6 +137,10 @@ textarea.in { height: auto; min-height: 8rem; padding: 0.875rem 1rem; line-heigh
 .stat .k .u { font-weight: 600; }
 .stat .v { font-size: var(--fs-number); font-weight: 800; letter-spacing: -0.035em; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .stat .v.money { font-size: var(--fs-money); }
+/* 100만 원이 넘는 금액은 카드 폭에 맞춰 줄인다: 숫자와 "원"이 두 줄로 갈라지지 않게 (줄여도 1.5rem 아래로는 안 간다) */
+.stat { container-type: inline-size; }
+.stat .v { white-space: nowrap; }
+.stat .v.money.long { font-size: clamp(1.5rem, 16cqi, var(--fs-money)); }
 .stat .v small { font-size: 1.125rem; font-weight: 700; margin-left: 3px; letter-spacing: 0; }
 .stat .m { font-size: 0.9375rem; font-weight: 700; color: var(--color-text-sub); }
 .stat.warn { border-color: var(--color-wait-line); background: var(--color-amber-50); }

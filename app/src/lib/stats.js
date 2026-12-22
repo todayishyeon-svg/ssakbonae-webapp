@@ -87,7 +87,7 @@ export function customerStats(orders) {
     if (!o.customerId) continue;
     const c = map.get(o.customerId) || { count: 0, amount: 0, last: '' };
     c.count += 1;
-    c.amount += o.totalAmount;
+    c.amount += Number(o.totalAmount) || 0;
     if (o.orderDate > c.last) c.last = o.orderDate;
     map.set(o.customerId, c);
   }

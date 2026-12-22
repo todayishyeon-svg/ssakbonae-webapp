@@ -1,6 +1,6 @@
 // S02 오늘 현황 (/) — PRD 3-8 DSH-01~07, 7-8
 // 이전 기간 첫날 ~ 이번 기간 끝날의 orderDate 범위를 한 번 구독해서, 이번 기간과 이전 기간을 브라우저에서 나눠 계산한다.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Page from '../components/Page.jsx';
 import Icon from '../components/Icon.jsx';
@@ -17,10 +17,15 @@ import { isShipped, orderSummary, sortOrders } from '../lib/orders.js';
 export default function Home() {
   const bp = useBreakpoint();
   const navigate = useNavigate();
-  const { orders: allOrders, customers, grades, loading: allLoading } = useData();
+  const { orders: allOrders, customers, grades, loading: allLoading, error: allError, retry: allRetry } = useData();
   const [period, setPeriod] = useState('today');
 
-  const today = todayKST();
+  // 화면을 켜 둔 채 자정을 넘기면 날짜를 바꾼다 (1분마다 한국 날짜 확인)
+  const [today, setToday] = useState(todayKST);
+  useEffect(() => {
+    const t = setInterval(() => setToday(todayKST()), 60000);
+    return () => clearInterval(t);
+  }, []);
   const [, to] = periodRange(period, today);
   const [prevFrom] = prevRange(period, today);
   const range = useCollection(orderRangeQuery(prevFrom, to));
@@ -30,6 +35,8 @@ export default function Home() {
   const top = s.topCustomers;
   const todo = useMemo(() => sortOrders(inPeriod.filter((o) => !isShipped(o) || !o.paid)).slice(0, 6), [inPeriod]);
   const customerOf = (id) => (id ? customers.find((c) => c.id === id) : null);
+  // 고객으로 이어지지 않은 주문자는 '고객 등록 전', 이어졌는데 고객이 없으면 '지운 고객'
+  const noCustomerBadge = (t) => <span className="gb gr-c">{t.customerId ? '지운 고객' : '고객 등록 전'}</span>;
 
   const rangeText = periodText(period, today);
   const periodLabel = periodInfo(period).label;
@@ -114,7 +121,7 @@ export default function Home() {
         {k}
         {unit && bp === 'mobile' && <span className="u">(원)</span>}
       </span>
-      <span className={`v ${money ? 'money' : ''}`}>
+      <span className={`v ${money ? 'money' : ''} ${money && won(v).length >= 9 ? 'long' : ''}`}>
         {money ? won(v) : v}
         <small>{money ? (bp === 'mobile' ? '' : '원') : '건'}</small>
       </span>
@@ -173,7 +180,7 @@ export default function Home() {
                   <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <span style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', fontSize: '1.125rem', fontWeight: 800, flexWrap: 'wrap' }}>
                       {c?.name || t.name}
-                      {c ? <span className={`gb ${gradeClass(grades, c.gradeId)}`}>{grades.find((g) => g.id === c.gradeId)?.name || '등급 없음'}</span> : <span className="gb">고객 등록 전</span>}
+                      {c ? <span className={`gb ${gradeClass(grades, c.gradeId)}`}>{grades.find((g) => g.id === c.gradeId)?.name || '등급 없음'}</span> : noCustomerBadge(t)}
                     </span>
                     <span className="sub small num">{t.count}건 구매</span>
                   </span>
@@ -190,7 +197,7 @@ export default function Home() {
   );
 
   // 주문이 아예 없으면 안내만 (DSH 빈 화면)
-  if (!allLoading && allOrders.length === 0) {
+  if (!allLoading && !allError && allOrders.length === 0) {
     return (
       <Page title={bp === 'mobile' ? undefined : '오늘 현황'} home>
         <ErrorBanner error={range.error} onRetry={range.retry} />
@@ -206,7 +213,7 @@ export default function Home() {
   const noTodo = <p className="mob-note">{periodLabel} 들어온 주문이 없어요. 위에서 기간을 바꿔 볼 수 있어요.</p>;
   const status = (
     <>
-      <ErrorBanner error={range.error} onRetry={range.retry} />
+      <ErrorBanner error={range.error || allError} onRetry={range.error ? range.retry : allRetry} />
       {range.loading && range.data.length === 0 && <Spinner />}
     </>
   );
@@ -249,7 +256,7 @@ export default function Home() {
                               <span style={{ fontSize: '1.125rem', fontWeight: 700 }}>{t.name}</span>
                             )}
                           </td>
-                          <td>{c ? <span className={`gb ${gradeClass(grades, c.gradeId)}`}>{grades.find((g) => g.id === c.gradeId)?.name || '-'}</span> : <span className="gb">고객 등록 전</span>}</td>
+                          <td>{c ? <span className={`gb ${gradeClass(grades, c.gradeId)}`}>{grades.find((g) => g.id === c.gradeId)?.name || '-'}</span> : noCustomerBadge(t)}</td>
                           <td className="r num">{t.count}건</td>
                           <td className="r num" style={{ fontWeight: 800 }}>{won(t.amount)}원</td>
                         </tr>

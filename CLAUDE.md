@@ -24,7 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태 (2026-12-22)
 
-`app/`에 시안을 옮긴 React 앱이 있다. 16개 화면은 모두 있다. 설정 화면(S13 설정·회원등급·문자 템플릿, S16 택배사)과 고객 화면(S09 목록, S10 상세·등록·수정, 일괄 등록·백업 `/customers/bulk`), 상품 화면(S11 목록, S12 등록·수정), 주문 화면(S03 목록, S04 등록·수정, S05 상세, S15 복제, S06 카페24 가져오기), 송장 화면(S07 송장 파일 내보내기, S08 운송장번호 일괄 입력)이 Firestore에 연결됐다.
+`app/`에 시안을 옮긴 React 앱이 있다. 16개 화면은 모두 있다. 설정 화면(S13 설정·회원등급·문자 템플릿, S16 택배사)과 고객 화면(S09 목록, S10 상세·등록·수정, 일괄 등록·백업 `/customers/bulk`), 상품 화면(S11 목록, S12 등록·수정), 주문 화면(S03 목록, S04 등록·수정, S05 상세, S15 복제, S06 카페24 가져오기), 송장 화면(S07 송장 파일 내보내기, S08 운송장번호 일괄 입력), 오늘 현황(S02 대시보드)이 Firestore에 연결됐다.
 
 - **저장소:**
   - `data/repository.js`: 진짜 Firestore 계층이다. 로그인한 uid의 `users/{uid}/{customers|products|orders|grades|couriers}`만 다룬다.
@@ -47,6 +47,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `lib/cafe24Parser.js`: 카페24 파일(PRD 7-5 임시 양식). 양식이 바뀌면 `CAFE24_ALIASES`(싹보내 칸 → 열 이름 후보)만 고친다. `autoMap(headers, saved)`, `mappingComplete`·`mappingToSave`(못 고른 열은 `IGNORE`로 저장 → 다음엔 ②칸 맞추기를 건너뜀), `rowsToOrders`(주문번호로 묶기, 판매가×수량, totalAmount는 총 결제금액 한 번만·없으면 상품 합계+배송비, 주소가 한 칸이면 상세주소 "카페24 원본", 입금자명 없으면 주문자), `splitDuplicates`, `orderProblem`. 저장은 `orderStore.importCafe24Orders`(주문 200건 + 고객 쓰기 ≤ 400씩 batch, 입금완료·source cafe24, 주문자 연락처로 고객 연결·없으면 새 고객, 누적값). 예시 파일은 `app/public/samples/sample-cafe24-orders.csv`(화면 [예시 파일 받기]).
   - `lib/invoiceFormats.js`: 송장 양식(PRD 7-6). `INVOICE_FORMATS`(기본·CJ대한통운·우체국·한진·롯데·로젠, 택배사 양식은 실제 양식을 받기 전까지 기본과 같음 — TODO) 각각 `columns: [[제목, 키]]`, 키 → 값은 `COLUMN_VALUES`. 주소는 `joinAddress`(기본 + 공백 + 상세, '없음'·'카페24 원본' 제외), 상세주소 열이 따로 있는 양식은 `receiverAddressBase`·`receiverAddressDetail` 키. `invoiceCsv`(UTF-8 BOM), `invoiceFileName`(싹보내_송장_{양식}_YYYYMMDD), `formatForCourier`(기본 택배사로 처음 양식). 화면은 `pages/orders/ExportLabels.jsx`(받은 뒤 "발송완료로 바꿀까요?"는 `ConfirmDialog`의 `focusCancel`로 기본 아니요).
   - `lib/trackingFile.js`: 택배사가 돌려준 파일로 운송장 채우기(SHP-04). `TRACKING_FILE_ALIASES` + 열 이름 패턴, `matchTrackingRows(rows, unsent)` → `{matched, unmatched(줄·이유), missing}`. 받는분 연락처(앞자리 0 복구) + 이름(띄어쓰기 무시)으로 찾고, 같은 분 여러 주문은 차례로. 화면은 `pages/orders/TrackingBatch.jsx`(저장 = 발송완료, 5초 되돌리기, 저장 후 발송 안내 문자 목록).
+  - `lib/stats.js`: 대시보드(PRD 7-8). `periodRange(period, today)`(오늘·월요일 시작 주·달, 한국 날짜), `prevRange`(어제·지난주·지난달 = 이번 기간 첫날의 하루 전이 든 기간), `periodText`, `summarize(orders)`(8개 수치 + 기간 안 구매금액 순 `topCustomers` TOP 10, 고객 id 또는 주문자 연락처로 묶음), `compare`·`deltaText`(DSH-07 "어제보다 +3건"), `dashboard(orders, period, today)`. 홈(`pages/Home.jsx`)은 `orderRangeQuery(이전 기간 첫날, 이번 기간 끝날)` 하나를 구독해 나눠 계산하고, 카드를 누르면 `/orders?period=&tab=`로 간다. 100만 원 넘는 금액은 `.stat .v.money.long`이 카드 폭에 맞춰 줄인다.
   - `lib/useCollection.js`: `useCollection(query)` → `{data, loading, error, fromCache, retry}`. 오류가 나면 `components/ErrorBanner.jsx`(빨간 띠 + [다시 불러오기])를 보여 준다.
   - `lib/useFirestoreAction.js`: `run(task, {success})` → `{ok, result}`, 그리고 `busy`. `success`는 문구나 `(result) => 문구`. 성공·실패·오프라인 토스트를 띄우고 두 번 눌러도 한 번만 실행한다. 실패해도 입력값은 건드리지 않는다.
   - `components/OfflineBanner.jsx`(`AppLayout`에 있음): 끊기면 맨 위에 고정 띠를 띄운다. 띠 높이는 `--offline-h`로 알려 머리글을 아래로 민다.
@@ -75,6 +76,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `src/features/orders/cloneOrder.test.js`: 복제 초안 깊은 복사·처음 값·받는 사람 검사
   - `src/lib/cafe24Parser.test.js`: 카페24 파일 → 주문(묶기·금액·날짜·연락처·주소·입금자명), 칸 연결 저장, 중복
   - `src/lib/invoiceFormats.test.js`: 송장 CSV(BOM·이스케이프·주소 합치기·연락처·파일 이름), 택배사 파일 맞추기
+  - `src/lib/stats.test.js`: 기간(월요일·해 넘는 주·월말·윤년·이전 기간), 합계, TOP 10 정렬, 증감 문장
   - `src/lib/products.test.js`: 상품 가격 칸, 검사, 검색, 정렬
   - `src/lib/customerCsv.test.js`: 고객 파일 검사·덮어쓰기·백업, EUC-KR CSV·.xlsx 읽기
   - `rules-test/`는 에뮬레이터가 없으면 건너뛴다.
