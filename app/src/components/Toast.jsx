@@ -11,7 +11,7 @@ const ICON = { success: 'check', info: 'info', error: 'alert' };
 /**
  * 화면 아래 가운데 알림. 한 번에 하나만 보인다.
  * const toast = useToast();
- * toast.success('저장했어요') · toast.error('…해 주세요') · toast.info('…', { action: { label: '되돌리기', onClick } })
+ * toast.success('저장했어요') · toast.error('…해 주세요') · toast.info('…', { action: { label: '되돌리기', icon, onClick }, duration })
  */
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null);
@@ -27,6 +27,8 @@ export function ToastProvider({ children }) {
     const id = Date.now() + Math.random();
     setToast({ id, type, message, action: opts.action });
     if (type === 'success' && navigator.vibrate) navigator.vibrate(30);
+    // duration: null이면 사용자가 누를 때까지 둔다 (새 버전 알림)
+    if (opts.duration === null) return id;
     const ms = opts.duration ?? (opts.action ? Math.max(UNDO_MS, DURATION[type]) : DURATION[type]);
     timer.current = setTimeout(() => setToast((t) => (t?.id === id ? null : t)), ms);
     return id;
@@ -61,7 +63,7 @@ export function ToastProvider({ children }) {
                   await toast.action.onClick();
                 }}
               >
-                <Icon name="undo" size={20} />
+                <Icon name={toast.action.icon || 'undo'} size={20} />
                 {toast.action.label || '되돌리기'}
               </button>
             )}

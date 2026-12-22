@@ -5,6 +5,7 @@ import { DataProvider } from '../data/DataContext.jsx';
 import { FeedbackProvider } from '../components/Feedback.jsx';
 import { ToastProvider } from '../components/Toast.jsx';
 import { router } from './routes.jsx';
+import UpdatePrompt from '../components/UpdatePrompt.jsx';
 
 /** Firebase 설정값이 없을 때 보이는 안내 화면 */
 function ConfigMissing({ missing }) {
@@ -32,6 +33,7 @@ export default function App() {
       <DataProvider>
         <ToastProvider>
           <FeedbackProvider>
+            <UpdatePrompt />
             <RouterProvider router={router} />
           </FeedbackProvider>
         </ToastProvider>

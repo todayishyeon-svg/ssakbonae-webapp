@@ -8,7 +8,10 @@ import { Spinner, TextField } from '../../components/ui.jsx';
 import { updateProfile } from '../../data/repository.js';
 import { useFirestoreAction } from '../../lib/useFirestoreAction.js';
 import { FONT_SCALES, applyFontScale, useProfile } from '../../lib/useProfile.js';
-import { formatPhone, josa, onlyDigits } from '../../lib/format.js';
+import { formatPhone, josa, kDate, onlyDigits, todayKST } from '../../lib/format.js';
+import { useData } from '../../data/DataContext.jsx';
+import { useToast } from '../../components/Toast.jsx';
+import { downloadFullBackup } from '../../lib/fullBackup.js';
 
 // 개발 모드(npm run dev)에서만: 배포 빌드에서는 import.meta.env.DEV가 false라 이 파일을 아예 넣지 않는다
 const ErrorTester = import.meta.env.DEV ? lazy(() => import('./ErrorTester.jsx')) : null;
@@ -39,6 +42,7 @@ export default function Settings() {
           {/* 저장된 값이 바뀌면(다른 기기에서 고침 등) 입력칸을 새 값으로 다시 채운다 */}
           <FarmForm key={`${profile.farmName}|${profile.ownerPhone}|${profile.address}`} profile={profile} />
           <FontSize key={profile.fontScale} current={profile.fontScale} />
+          <FullBackup lastBackup={profile.lastCustomerBackupAt} />
         </>
       )}
       <nav className="card" style={{ overflow: 'hidden' }} aria-label="설정 메뉴">
@@ -103,6 +107,49 @@ function FarmForm({ profile }) {
         <Icon name="save" size={22} />
         {busy ? '저장하고 있어요' : '농가 정보 저장하기'}
       </button>
+    </section>
+  );
+}
+
+/** 데이터 백업: 고객·상품·주문을 시트별로 담은 .xlsx 하나 (싹보내_전체백업_YYYYMMDD.xlsx) */
+function FullBackup({ lastBackup }) {
+  const { customers, products, orders, grades, loading, error } = useData();
+  const { run } = useFirestoreAction();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+
+  const download = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await downloadFullBackup({ customers, products, orders, grades }, todayKST());
+    } catch {
+      toast.error('백업 파일을 만들지 못했어요. 잠시 뒤 다시 눌러 주세요. 계속 안 되면 화면을 새로고침해 주세요.');
+      setBusy(false);
+      return;
+    }
+    // 고객도 함께 받았으니 고객 백업 알림(30일)도 오늘로 미룬다
+    await run(() => updateProfile({ lastCustomerBackupAt: todayKST() }), {
+      success: `백업 파일을 받았어요. 고객 ${customers.length}명, 상품 ${products.length}개, 주문 ${orders.length}건`,
+    });
+    setBusy(false);
+  };
+
+  const notReady = loading || !!error;
+  return (
+    <section className="fsec" aria-labelledby="st-backup-h">
+      <div>
+        <h2 className="t-sec" id="st-backup-h">데이터 백업</h2>
+        <p className="hint" style={{ marginTop: 4 }}>
+          고객·상품·주문을 엑셀 파일 하나로 받아요. 휴대폰을 잃어버려도 안심이에요.
+          {lastBackup ? ` 마지막 백업: ${kDate(lastBackup)}` : ' 아직 백업을 받지 않았어요.'}
+        </p>
+      </div>
+      <button type="button" className="btn btn-sub btn-block" onClick={download} disabled={busy || notReady} aria-busy={busy}>
+        <Icon name="download" size={22} />
+        {busy ? '백업 파일을 만들고 있어요' : notReady ? '정보를 불러오고 있어요' : '전체 백업 받기 (.xlsx)'}
+      </button>
+      {error && <p className="hint">정보를 불러오지 못해 지금은 받을 수 없어요. 위의 [다시 불러오기]를 눌러 주세요.</p>}
     </section>
   );
 }
