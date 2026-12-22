@@ -12,7 +12,6 @@ import { digits, todayKST } from '../lib/format.js';
 const DataCtx = createContext(null);
 
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
-const NOT_YET = '이 기능은 아직 저장소(Firestore)에 연결하지 않았어요. 다음 단계에서 연결해요.';
 const COLS = ['orders', 'customers', 'products', 'grades', 'couriers'];
 
 export function DataProvider({ children }) {
@@ -113,10 +112,8 @@ export function DataProvider({ children }) {
         if (!o) return Promise.resolve(); // 이미 지워졌으면 할 일 없음
         return cancelClone(o, { orders, customers });
       },
-      // 카페24 가져오기는 다음 단계에서 연결한다
-      importOrders: async () => {
-        throw new Error(NOT_YET);
-      },
+      /** 카페24 주문 가져오기 (C24-04~06): 중복 건너뜀, 입금완료, 고객 연결·새 고객, 400건씩 → { saved, skipped, newCustomers } */
+      importOrders: (list, { onProgress } = {}) => orderStore.importCafe24Orders(list, { orders, customers, grades, onProgress }),
     };
 
     return { orders, customers, products, grades, couriers, settings, stats, courierById, defaultCourier, actions, loading, error, retry: () => setAttempt((n) => n + 1) };

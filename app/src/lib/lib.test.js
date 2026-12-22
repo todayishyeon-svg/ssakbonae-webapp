@@ -12,7 +12,7 @@ import { exportRows, EXPORT_TEMPLATES } from './couriers.js';
 import { fillTemplate, smsHref } from './sms.js';
 import { trackingLink } from './tracking.js';
 
-const SAMPLE = fileURLToPath(new URL('../../../design/data/sample-cafe24-orders.csv', import.meta.url));
+const SAMPLE = fileURLToPath(new URL('../../public/samples/sample-cafe24-orders.csv', import.meta.url));
 
 function sampleRows() {
   const text = decodeCsv(new Uint8Array(readFileSync(SAMPLE)).buffer);

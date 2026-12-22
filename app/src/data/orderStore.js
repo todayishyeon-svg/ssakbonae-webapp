@@ -2,8 +2,9 @@
 // 주문을 저장·수정·삭제할 때 고객 누적값(totalAmount·orderCount·lastOrderDate)을 같은 writeBatch에서 함께 고친다.
 // 누적 금액·횟수는 increment로 차이만큼 더하거나 빼고, 최근 주문일은 남은 주문에서 다시 구한다.
 import { batchWrite, listOnce, newId } from './repository.js';
-import { customerDeltas, lastOrderDateAfter, newOrderDefaults } from '../lib/orders.js';
-import { todayKST } from '../lib/format.js';
+import { CAFE24_RAW_DETAIL, customerDeltas, lastOrderDateAfter, newOrderDefaults, orderSearchText } from '../lib/orders.js';
+import { digits, todayKST } from '../lib/format.js';
+import { toCustomerDoc } from '../lib/customers.js';
 
 /**
  * 고객 누적값 쓰기들. before/after는 바뀌기 전·후 주문, orders는 지금 모든 주문(최근 주문일 계산용).
@@ -76,4 +77,78 @@ export async function patchOrders(entries) {
   const before = entries.map(({ order, patch }) => ({ id: order.id, data: Object.fromEntries(Object.keys(patch).map((k) => [k, order[k] ?? null])) }));
   await batchWrite(entries.map(({ order, patch }) => ({ type: 'update', col: 'orders', id: order.id, data: patch })));
   return () => batchWrite(before.map((b) => ({ type: 'update', col: 'orders', id: b.id, data: b.data })));
+}
+
+/**
+ * 카페24 주문 가져오기 저장 (PRD 7-5, C24-04~06).
+ *  - list: cafe24Parser.rowsToOrders → splitDuplicates의 fresh (이미 있는 주문번호는 이미 뺐다. 여기서도 한 번 더 거른다)
+ *  - 주문: source 'cafe24', 입금완료(paid true, paidAt = 주문날짜), 미발송
+ *  - 주문자 연락처로 고객을 찾아 잇고, 없으면 새 고객(기본 등급)을 만든다. 고객 누적액·횟수·최근 주문일을 함께 고친다
+ *  - 400건씩 writeBatch: 주문 200건 + 그 주문들의 고객 쓰기(최대 200) = 400 이하. 묶음마다 onProgress(저장한 수, 전체)
+ * → { saved, skipped, newCustomers }
+ */
+export async function importCafe24Orders(list, { orders, customers, grades = [], today = todayKST(), onProgress } = {}) {
+  const have = new Set(orders.map((o) => o.cafe24OrderNo).filter(Boolean));
+  const seen = new Set();
+  const fresh = list.filter((o) => {
+    if (!o.cafe24OrderNo || have.has(o.cafe24OrderNo) || seen.has(o.cafe24OrderNo)) return false;
+    seen.add(o.cafe24OrderNo);
+    return true;
+  });
+  const byPhone = new Map(customers.map((c) => [c.phoneDigits || digits(c.phone), c]));
+  const byId = new Map(customers.map((c) => [c.id, c]));
+  const grade = grades.find((g) => g.isDefault) || grades[grades.length - 1];
+  const addedBy = new Map(); // 고객 id → 이번에 가져온 주문들
+  let newCustomers = 0;
+  const CHUNK = 200;
+
+  for (let i = 0; i < fresh.length; i += CHUNK) {
+    const part = fresh.slice(i, i + CHUNK);
+    const ops = [];
+    const touched = new Map(); // 고객 id → { total, count, isNew, doc }
+    for (const o of part) {
+      const pd = digits(o.buyerPhone);
+      let c = byPhone.get(pd);
+      let cid = c?.id || '';
+      if (!c && /^0\d{8,10}$/.test(pd) && o.buyerName) {
+        // 처음 보는 주문자 → 새 고객 (받는 사람이 본인이면 그 주소도)
+        cid = newId('customers');
+        const self = digits(o.receiverPhone) === pd;
+        const doc = toCustomerDoc(
+          { name: o.buyerName, phone: pd, zipcode: self ? o.receiverZip : '', address: self ? o.receiverAddress : '', addressDetail: self && o.receiverAddressDetail !== CAFE24_RAW_DETAIL ? o.receiverAddressDetail : '', memo: '', gradeId: grade?.id || '', registeredAt: today },
+          { isNew: true },
+        );
+        c = { id: cid, ...doc };
+        byPhone.set(pd, c);
+        byId.set(cid, c);
+        touched.set(cid, { total: 0, count: 0, isNew: true, doc });
+        newCustomers += 1;
+      }
+      const id = newId('orders');
+      const order = { ...newOrderDefaults(), ...o, customerId: cid, source: 'cafe24', paid: true, paidAt: o.orderDate, shipStatus: 'unsent' };
+      ops.push({ type: 'set', col: 'orders', id, data: { ...order, searchText: orderSearchText(order) } });
+      if (cid) {
+        const t = touched.get(cid) || { total: 0, count: 0, isNew: false };
+        t.total += order.totalAmount;
+        t.count += 1;
+        touched.set(cid, t);
+        addedBy.set(cid, [...(addedBy.get(cid) || []), order]);
+      }
+    }
+    for (const [cid, t] of touched) {
+      const c = byId.get(cid);
+      const last = [c?.lastOrderDate || '', lastOrderDateAfter(orders, cid, [], addedBy.get(cid) || [])].sort().pop();
+      if (t.isNew) {
+        ops.push({ type: 'set', col: 'customers', id: cid, data: { ...t.doc, totalAmount: t.total, orderCount: t.count, lastOrderDate: last } });
+        // 다음 묶음에서는 이미 있는 고객으로 더한다
+        t.isNew = false;
+      } else {
+        ops.push({ type: 'update', col: 'customers', id: cid, inc: { totalAmount: t.total, orderCount: t.count }, data: { lastOrderDate: last } });
+      }
+      if (c) c.lastOrderDate = last;
+    }
+    await batchWrite(ops);
+    onProgress?.(Math.min(i + CHUNK, fresh.length), fresh.length);
+  }
+  return { saved: fresh.length, skipped: list.length - fresh.length, newCustomers };
 }

@@ -1,21 +1,26 @@
-// S06 카페24 주문 가져오기 (/orders/import-cafe24)
+// S06 카페24 주문 가져오기 (/orders/import-cafe24) — PRD 3-6(C24-01~06), 7-5
+// ① 파일 고르기 → ② 칸 맞추기(지난번 연결이 다 맞으면 건너뜀) → ③ 확인하고 저장(400건씩 writeBatch)
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
-import { Steps } from '../../components/ui.jsx';
+import ErrorBanner from '../../components/ErrorBanner.jsx';
+import { Spinner, Steps } from '../../components/ui.jsx';
 import { useData } from '../../data/DataContext.jsx';
-import { useFeedback } from '../../components/Feedback.jsx';
+import { useFirestoreAction } from '../../lib/useFirestoreAction.js';
 import { readSheetRows } from '../../lib/spreadsheet.js';
-import { autoMap, FIELD_LABELS, IGNORE, missingRequired, rowsToOrders } from '../../lib/cafe24Parser.js';
-import { todayStr, won } from '../../lib/format.js';
-import { orderSummary } from '../../lib/orders.js';
+import { autoMap, FIELD_LABELS, IGNORE, mappingComplete, mappingToSave, missingRequired, orderProblem, rowsToOrders, splitDuplicates } from '../../lib/cafe24Parser.js';
+import { todayKST, won } from '../../lib/format.js';
+import { needsAddressCheck, orderSummary } from '../../lib/orders.js';
+import { AddressCheck } from './OrderParts.jsx';
+
+const SAMPLE_URL = '/samples/sample-cafe24-orders.csv';
 
 /** 카페24 주문 가져오기 (S06): 파일 고르기 → 칸 맞추기 → 확인하고 저장 */
 export default function ImportWizard() {
   const navigate = useNavigate();
-  const { orders, settings, actions } = useData();
-  const { saved } = useFeedback();
+  const { orders, settings, actions, loading, error: loadError, retry } = useData();
+  const { run, busy } = useFirestoreAction();
   const inputRef = useRef(null);
   const [step, setStep] = useState(0);
   const [file, setFile] = useState(null);
@@ -25,7 +30,8 @@ export default function ImportWizard() {
   const [guide, setGuide] = useState(false);
   const [over, setOver] = useState(false);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [skippedMap, setSkippedMap] = useState(false); // 지난번 칸 연결을 그대로 써서 ②를 건너뛰었는지
+  const [progress, setProgress] = useState(null); // { done, total }
 
   const load = async (f) => {
     if (!f) return;
@@ -44,7 +50,8 @@ export default function ImportWizard() {
       setFile(f);
       setRows(r);
       setMapping(m);
-      setAutoFields(Object.fromEntries(Object.entries(m).filter(([, v]) => v)));
+      setAutoFields(Object.fromEntries(Object.entries(m).filter(([, v]) => v && v !== IGNORE)));
+      setSkippedMap(false);
     } catch {
       setError('파일을 읽지 못했어요. 파일이 깨지지 않았는지 확인하고 다시 골라 주세요');
     }
@@ -54,23 +61,32 @@ export default function ImportWizard() {
   const missing = rows ? missingRequired(mapping) : [];
 
   const parsed = useMemo(() => {
-    if (step !== 2 || !rows) return null;
-    const list = rowsToOrders(rows, mapping, todayStr());
-    const existing = new Set(orders.map((o) => o.cafe24OrderNo).filter(Boolean));
-    const fresh = list.filter((o) => !existing.has(o.cafe24OrderNo));
-    return { fresh, dup: list.length - fresh.length };
-  }, [step, rows, mapping, orders]);
+    if (step !== 2 || !rows || loading) return null;
+    const list = rowsToOrders(rows, mapping, todayKST());
+    const { fresh, dup } = splitDuplicates(list, orders);
+    const bad = fresh.map((o) => ({ o, why: orderProblem(o) })).filter((x) => x.why);
+    const ok = fresh.filter((o) => !orderProblem(o));
+    return { ok, dup: dup.length, bad, addrCheck: ok.filter((o) => needsAddressCheck({ ...o, source: 'cafe24' })).length };
+  }, [step, rows, mapping, orders, loading]);
 
   const next = async () => {
     if (step === 0) {
       if (!rows) return setError('먼저 파일을 골라 주세요');
-      setStep(1);
+      setError('');
+      // 지난번에 저장한 칸 연결로 모든 칸이 정해지면 ②를 건너뛴다 (S06)
+      const hasSaved = Object.keys(settings.cafe24Mapping || {}).length > 0;
+      if (hasSaved && mappingComplete(rows[0], mapping)) {
+        setSkippedMap(true);
+        setStep(2);
+      } else setStep(1);
     } else if (step === 1) {
       if (missing.length) return setError(`‘${missing.map((f) => FIELD_LABELS[f]).join('’, ‘')}’ 칸을 골라 주세요`);
       setError('');
-      // 직접 고른 칸은 다음에도 쓰도록 저장 (C24-03)
-      const manual = Object.fromEntries(Object.entries(mapping).filter(([h, v]) => v && autoFields[h] !== v));
-      if (Object.keys(manual).length) await actions.saveSettings({ cafe24Mapping: { ...(settings.cafe24Mapping || {}), ...manual } });
+      // 칸 연결을 users/{uid}.cafe24Mapping에 저장해서 다음엔 이 단계를 건너뛴다 (C24-03)
+      const next = { ...(settings.cafe24Mapping || {}), ...mappingToSave(rows[0], mapping) };
+      const { ok } = await run(() => actions.saveSettings({ cafe24Mapping: next }), { success: '칸 맞춤을 저장했어요. 다음부터는 이 단계를 건너뛰어요' });
+      if (!ok) return;
+      setSkippedMap(false);
       setStep(2);
     }
   };
@@ -81,11 +97,13 @@ export default function ImportWizard() {
   };
 
   const doImport = async () => {
-    if (!parsed?.fresh.length) return;
-    setBusy(true);
-    const { newCustomers } = await actions.importOrders(parsed.fresh);
-    saved(`주문 ${parsed.fresh.length}건을 가져왔어요${newCustomers ? `. 새 고객 ${newCustomers}명도 등록했어요` : ''}`);
-    navigate('/orders?period=all', { replace: true });
+    if (!parsed?.ok.length || busy) return;
+    setProgress({ done: 0, total: parsed.ok.length });
+    const { ok, result } = await run(() => actions.importOrders(parsed.ok, { onProgress: (done, total) => setProgress({ done, total }) }), {
+      success: (r) => `주문 ${r.saved}건을 가져왔어요${r.newCustomers ? `. 새 고객 ${r.newCustomers}명도 등록했어요` : ''}`,
+    });
+    setProgress(null);
+    if (ok && result) navigate('/orders?period=all', { replace: true });
   };
 
   const used = new Set(Object.values(mapping).filter((v) => v && v !== IGNORE));
@@ -108,6 +126,7 @@ export default function ImportWizard() {
         ) : null
       }
     >
+      <ErrorBanner error={loadError} onRetry={retry} />
       <Steps labels={['파일 고르기', '칸 맞추기', '확인하고 저장']} current={step} />
 
       {step === 0 && (
@@ -159,6 +178,11 @@ export default function ImportWizard() {
               <li style={{ display: 'flex', gap: 12 }}><span className="step-n">4</span><span>받은 파일을 위 상자에 놓으면 끝이에요.</span></li>
             </ol>
           )}
+          <a className="btn btn-quiet btn-block" href={SAMPLE_URL} download="카페24_주문_예시.csv">
+            <Icon name="download" size={22} />
+            예시 파일 받기
+          </a>
+          <p className="hint">예시 파일로 먼저 연습해 볼 수 있어요. 이름·연락처·주소는 모두 가짜예요.</p>
         </div>
       )}
 
@@ -207,12 +231,21 @@ export default function ImportWizard() {
         </div>
       )}
 
+      {step === 2 && !parsed && <Spinner />}
       {step === 2 && parsed && (
         <div className="stack">
+          {skippedMap && (
+            <p className="mob-note" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <span>지난번에 맞춘 칸을 그대로 썼어요.</span>
+              <button type="button" className="link" onClick={() => { setSkippedMap(false); setStep(1); }}>
+                칸 다시 맞추기
+              </button>
+            </p>
+          )}
           <div className="bigsum">
             <div className="b new">
               <p className="t-label">새 주문</p>
-              <p className="v">{parsed.fresh.length}<small>건</small></p>
+              <p className="v">{parsed.ok.length}<small>건</small></p>
             </div>
             <div className="b">
               <p className="t-label">이미 있는 주문</p>
@@ -220,31 +253,56 @@ export default function ImportWizard() {
               <p className="sub small">건너뛰어요</p>
             </div>
           </div>
-          {parsed.fresh.length > 0 ? (
+          {parsed.bad.length > 0 && (
+            <div className="warn-note" role="alert">
+              <p><b>가져올 수 없는 주문 {parsed.bad.length}건</b>은 빼고 가져와요. 카페24에서 고친 뒤 다시 받아 주세요.</p>
+              <ul>
+                {parsed.bad.slice(0, 5).map(({ o, why }) => (
+                  <li key={o.cafe24OrderNo}>
+                    주문번호 {o.cafe24OrderNo}: {why}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {parsed.ok.length > 0 ? (
             <>
               <h3 className="t-sec">미리보기</h3>
               <ul className="card list-card">
-                {parsed.fresh.slice(0, 5).map((o) => (
+                {parsed.ok.slice(0, 5).map((o) => (
                   <li key={o.cafe24OrderNo} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.625rem', padding: '0.75rem 1rem' }}>
                     <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                      <b>{o.buyerName} → {o.receiverName}</b>
+                      <b>{o.buyerName === o.receiverName ? o.buyerName : `${o.buyerName} → ${o.receiverName}`}</b>
                       <span className="sub small">{orderSummary(o)}</span>
+                      <span className="sub small">
+                        {o.orderDate} · 입금자 {o.payerName} <AddressCheck o={{ ...o, source: 'cafe24' }} />
+                      </span>
                     </span>
                     <span className="num" style={{ fontWeight: 800, whiteSpace: 'nowrap' }}>{won(o.totalAmount)}원</span>
                   </li>
                 ))}
-                {parsed.fresh.length > 5 && <li className="sub small" style={{ padding: '0.75rem 1rem' }}>외 {parsed.fresh.length - 5}건</li>}
+                {parsed.ok.length > 5 && <li className="sub small" style={{ padding: '0.75rem 1rem' }}>외 {parsed.ok.length - 5}건</li>}
               </ul>
-              <p className="hint">가져온 주문은 ‘입금 ✓’, ‘미발송’으로 들어가요.</p>
+              <p className="hint">가져온 주문은 ‘입금 ✓’, ‘미발송’으로 들어가요. 처음 보는 주문자는 고객으로도 등록해요.</p>
+              {parsed.addrCheck > 0 && (
+                <p className="hint">
+                  주소가 한 칸으로 온 주문 {parsed.addrCheck}건은 상세주소에 ‘카페24 원본’이 들어가고, 목록에 노란 ‘주소 확인’이 붙어요. 송장 보내기 전에 한 번 봐 주세요.
+                </p>
+              )}
+              {progress && (
+                <p className="mob-note" role="status">
+                  저장하는 중이에요… {progress.done}/{progress.total}건
+                </p>
+              )}
               <button type="button" className="btn btn-primary btn-lg btn-block" onClick={doImport} disabled={busy}>
                 <Icon name="download" size={24} />
-                {parsed.fresh.length}건 가져오기
+                {parsed.ok.length}건 가져오기
               </button>
             </>
           ) : (
             <p className="mob-note">새로 가져올 주문이 없어요. 모두 이미 가져온 주문이에요.</p>
           )}
-          <button type="button" className="btn btn-quiet btn-block" onClick={prev}>
+          <button type="button" className="btn btn-quiet btn-block" onClick={() => setStep(skippedMap ? 0 : 1)} disabled={busy}>
             이전 단계
           </button>
         </div>

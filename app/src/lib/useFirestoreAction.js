@@ -16,6 +16,7 @@ export function useFirestoreAction() {
   const running = useRef(false); // 두 번 눌러도 한 번만 실행
 
   const run = useCallback(
+    // success: 문구, 또는 결과를 받아 문구를 만드는 함수
     async (task, { success = '저장했어요' } = {}) => {
       if (running.current) return { ok: false, skipped: true };
       running.current = true;
@@ -23,7 +24,7 @@ export function useFirestoreAction() {
       try {
         const result = await task();
         if (typeof navigator !== 'undefined' && navigator.onLine === false) toast.info(QUEUED);
-        else if (success) toast.success(success);
+        else if (success) toast.success(typeof success === 'function' ? success(result) : success);
         return { ok: true, result };
       } catch (error) {
         toast.error(toKoreanMessage(error));

@@ -256,4 +256,29 @@ describe.skipIf(!hasEmulator)('repository.js (에뮬레이터)', () => {
     // 원본 주문은 한 글자도 바뀌지 않았다
     expect(await repo.get('orders', srcId)).toEqual(src);
   });
+
+  it('카페24 가져오기: 400건씩 저장, 입금완료·cafe24, 고객 연결·새 고객·누적값, 중복 건너뜀 (C24-04~06)', async () => {
+    const store = await import('../src/data/orderStore.js');
+    const { toCustomerDoc } = await import('../src/lib/customers.js');
+    const old = await repo.add('customers', toCustomerDoc({ name: '단골', phone: '010-8000-0001', registeredAt: '2026-01-01' }, { isNew: true }));
+    await repo.update('customers', old, { totalAmount: 100000, orderCount: 2, lastOrderDate: '2026-11-01' }); // 고객 파일로 올린 누적값
+    const mk = (n, phone, name, date) => ({ cafe24OrderNo: `C-${n}`, orderDate: date, buyerName: name, buyerPhone: phone, payerName: name, receiverName: name, receiverPhone: phone, receiverZip: '06236', receiverAddress: '서울 강남구 테헤란로 152', receiverAddressDetail: '카페24 원본', deliveryMemo: '', items: [{ productId: '', name: '사과', spec: '5kg', price: 10000, qty: 1 }], shippingFee: 0, totalAmount: 10000 });
+    // 250건: 새 주문자 '신규'가 두 묶음(200 + 50)에 걸쳐 나온다
+    const list = Array.from({ length: 250 }, (_, n) => (n % 5 === 0 ? mk(n, '010-8000-0001', '단골', '2026-12-10') : mk(n, '010-8000-0002', '신규', n === 249 ? '2026-12-21' : '2026-12-19')));
+    const progress = [];
+    const r = await store.importCafe24Orders(list, { orders: [], customers: await repo.listOnce('customers'), grades: [{ id: 'g-basic', isDefault: true }], today: '2026-12-22', onProgress: (d, t) => progress.push(`${d}/${t}`) });
+    expect(r).toEqual({ saved: 250, skipped: 0, newCustomers: 1 });
+    expect(progress).toEqual(['200/250', '250/250']);
+    const cs = await repo.listOnce('customers');
+    expect(cs.find((c) => c.id === old)).toMatchObject({ totalAmount: 100000 + 50 * 10000, orderCount: 52, lastOrderDate: '2026-12-10' });
+    expect(cs.find((c) => c.name === '신규')).toMatchObject({ phoneDigits: '01080000002', gradeId: 'g-basic', totalAmount: 200 * 10000, orderCount: 200, lastOrderDate: '2026-12-21', address: '서울 강남구 테헤란로 152', addressDetail: '' });
+    const o = (await repo.listOnce({ col: 'orders', where: [['cafe24OrderNo', '==', 'C-3']] }))[0];
+    expect(o).toMatchObject({ source: 'cafe24', paid: true, paidAt: '2026-12-19', shipStatus: 'unsent', customerId: cs.find((c) => c.name === '신규').id });
+    expect(o.searchText).toContain('01080000002');
+
+    // 같은 파일을 다시 가져오면 모두 건너뛴다
+    const again = await store.importCafe24Orders(list.slice(0, 3), { orders: await repo.listOnce('orders'), customers: cs, grades: [] });
+    expect(again).toEqual({ saved: 0, skipped: 3, newCustomers: 0 });
+    expect((await repo.listOnce('orders')).length).toBe(250);
+  });
 });
