@@ -1,24 +1,30 @@
-// S08 운송장번호 일괄 입력 (/orders/tracking-input)
+// S08 운송장번호 일괄 입력 (/orders/tracking-input) — PRD 3-7 SHP-03·04·06·07
+// 미발송 주문마다 택배사 + 운송장번호 → 저장하면 발송완료(5초 되돌리기) → 발송 안내 문자 목록
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
-import { EmptyState, Select } from '../../components/ui.jsx';
+import ErrorBanner from '../../components/ErrorBanner.jsx';
+import { EmptyState, Select, Spinner } from '../../components/ui.jsx';
 import { useData } from '../../data/DataContext.jsx';
 import { useFeedback } from '../../components/Feedback.jsx';
+import { useOrderActions } from '../../features/orders/orderActions.js';
 import { readSheetRows } from '../../lib/spreadsheet.js';
+import { matchTrackingRows } from '../../lib/trackingFile.js';
 import { digits, shortDate } from '../../lib/format.js';
 import { isShipped, orderSummary, sortOrders } from '../../lib/orders.js';
 import { fillTemplate } from '../../lib/sms.js';
 import SmsButton from '../../components/SmsButton.jsx';
 import { isValidTrackingNo } from '../../lib/tracking.js';
 
-/** 운송장번호 일괄 입력 (S09, SHP-04) */
 export default function TrackingBatch() {
   const navigate = useNavigate();
-  const { orders, couriers, defaultCourier, courierById, settings, actions } = useData();
-  const { showToast, saved } = useFeedback();
+  const { orders, couriers, defaultCourier, courierById, settings, loading, error, retry } = useData();
+  const { showToast, toast } = useFeedback();
+  const act = useOrderActions();
   const fileRef = useRef(null);
+  const [saving, setSaving] = useState(false);
+  const [fileResult, setFileResult] = useState(null); // { file, filled, unmatched: [...] }
 
   const unsent = useMemo(() => sortOrders(orders.filter((o) => !isShipped(o)), 'date', 1), [orders]);
   const [entries, setEntries] = useState({}); // id → { courierId, no }
@@ -27,7 +33,9 @@ export default function TrackingBatch() {
   const active = couriers.filter((c) => c.active).map((c) => ({ value: c.id, label: c.name }));
   const entry = (id) => entries[id] || { courierId: defaultCourier?.id || '', no: '' };
   const set = (id, patch) => setEntries((e) => ({ ...e, [id]: { ...entry(id), ...patch } }));
-  const filled = unsent.filter((o) => isValidTrackingNo(entry(o.id).no));
+  const filled = unsent.filter((o) => isValidTrackingNo(entry(o.id).no) && entry(o.id).courierId);
+  // 번호를 넣었는데 자릿수가 맞지 않는 줄 (저장하지 않는다)
+  const wrong = unsent.filter((o) => entry(o.id).no && !isValidTrackingNo(entry(o.id).no));
 
   const onKey = (e, i) => {
     if (e.key !== 'Enter') return;
@@ -37,40 +45,44 @@ export default function TrackingBatch() {
   };
 
   const save = async () => {
-    if (!filled.length) return showToast('운송장번호를 한 건 이상 넣어 주세요. 숫자 9자리 이상이에요');
+    if (saving) return;
+    if (!filled.length) {
+      return toast.error(wrong.length ? `운송장번호 자릿수가 맞지 않아요(${wrong.length}건). 숫자 9~14자리로 넣어 주세요` : '운송장번호를 한 건 이상 넣어 주세요. 숫자 9~14자리예요');
+    }
     const list = filled.map((o) => ({ id: o.id, courierId: entry(o.id).courierId, trackingNo: entry(o.id).no }));
-    await actions.saveTracking(list);
-    saved(`${list.length}건을 발송완료로 바꿨어요`);
-    setDone(list.map((x) => ({ ...orders.find((o) => o.id === x.id), ...x, courierName: courierById(x.courierId)?.name })));
-    setEntries({});
+    setSaving(true);
+    const ok = await act.saveTracking(list, `${list.length}건을 발송완료로 바꿨어요${wrong.length ? `. 자릿수가 맞지 않는 ${wrong.length}건은 저장하지 않았어요` : ''}`);
+    setSaving(false);
+    if (!ok) return; // 실패하면 입력한 번호는 그대로 둔다 (오류 알림은 act가 띄운다)
+    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(30);
+    setDone(list.map((x) => ({ ...orders.find((o) => o.id === x.id), ...x, trackingNo: x.trackingNo, courierName: courierById(x.courierId)?.name })));
+    setEntries((e) => Object.fromEntries(Object.entries(e).filter(([id]) => !list.some((x) => x.id === id))));
+    setFileResult(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  /** 택배사에서 받은 결과 파일로 번호 채우기: 주문번호 → 받는분 전화 순으로 맞춘다 */
+  /** 택배사가 돌려준 파일로 번호 채우기 (SHP-04): 받는분 연락처 + 이름이 같은 미발송 주문을 찾는다 */
   const fillFromFile = async (file) => {
     if (!file) return;
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) return toast.error('엑셀(.xlsx)이나 .csv 파일만 올릴 수 있어요. 택배사에서 받은 파일을 골라 주세요');
+    let rows;
     try {
-      const rows = await readSheetRows(file);
-      const h = rows[0].map((x) => x.replace(/\s+/g, ''));
-      const iNo = h.findIndex((x) => /운송장|송장번호/.test(x));
-      const iOrder = h.findIndex((x) => /주문번호/.test(x));
-      const iPhone = h.findIndex((x) => /받는분.*(전화|연락처|휴대)|수하인.*(전화|연락처)/.test(x));
-      if (iNo < 0) return showToast('파일에서 ‘운송장번호’ 칸을 찾지 못했어요. 택배사 결과 파일인지 확인해 주세요');
-      let n = 0;
-      const next = { ...entries };
-      for (const r of rows.slice(1)) {
-        const no = digits(r[iNo]);
-        if (!no) continue;
-        const o = unsent.find((x) => (iOrder >= 0 && r[iOrder] && (r[iOrder] === x.cafe24OrderNo || r[iOrder] === x.id)) || (iPhone >= 0 && digits(r[iPhone]) && digits(r[iPhone]) === digits(x.receiverPhone)));
-        if (!o) continue;
-        next[o.id] = { ...entry(o.id), no };
-        n += 1;
-      }
-      setEntries(next);
-      showToast(n ? `${n}건의 운송장번호를 채웠어요. 확인하고 저장해 주세요` : '맞는 주문을 찾지 못했어요. 주문번호나 받는분 전화가 있는 파일인지 확인해 주세요');
+      rows = await readSheetRows(file);
     } catch {
-      showToast('파일을 읽지 못했어요. 엑셀(.xlsx)이나 .csv 파일을 골라 주세요');
+      return toast.error('파일을 읽지 못했어요. 엑셀(.xlsx)이나 .csv 파일인지 확인해 주세요');
     }
+    const { matched, unmatched, missing } = matchTrackingRows(rows, unsent);
+    if (missing.length) {
+      setFileResult(null);
+      return toast.error(`파일에서 ‘${missing.join('’, ‘')}’ 칸을 찾지 못했어요. 택배사가 돌려준 운송장 파일인지 확인해 주세요`);
+    }
+    setEntries((e) => {
+      const next = { ...e };
+      for (const m of matched) next[m.orderId] = { ...entry(m.orderId), ...(e[m.orderId] || {}), no: m.trackingNo };
+      return next;
+    });
+    setFileResult({ file: file.name, filled: matched.length, unmatched });
+    showToast(matched.length ? `${matched.length}건의 운송장번호를 채웠어요. 확인하고 저장해 주세요` : '맞는 주문을 찾지 못했어요. 아래 목록을 확인해 주세요');
   };
 
   return (
@@ -80,7 +92,7 @@ export default function TrackingBatch() {
       narrow
       footer={
         unsent.length > 0 && !done ? (
-          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={save}>
+          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={save} disabled={saving}>
             <Icon name="save" size={24} />
             저장하기 (<span className="num">{filled.length}</span>건)
           </button>
@@ -116,7 +128,10 @@ export default function TrackingBatch() {
         </section>
       )}
 
-      {orders.length === 0 ? (
+      <ErrorBanner error={error} onRetry={retry} />
+      {loading ? (
+        <Spinner />
+      ) : orders.length === 0 ? (
         <EmptyState sub="주문을 등록하면 운송장번호를 여기서 한꺼번에 넣을 수 있어요.">
           <button type="button" className="btn btn-primary" onClick={() => navigate('/orders/new')}>
             <Icon name="plus" size={22} />
@@ -137,11 +152,44 @@ export default function TrackingBatch() {
             <p style={{ fontSize: 18 }}>
               미발송 주문 <b className="num">{unsent.length}</b>건 중 <b className="num" style={{ color: 'var(--color-primary)' }}>{filled.length}</b>건을 넣었어요. 번호를 넣고 <b>엔터</b>를 치면 다음 줄로 가요.
             </p>
-            <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => fillFromFile(e.target.files?.[0])} />
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              hidden
+              onChange={(e) => {
+                fillFromFile(e.target.files?.[0]);
+                e.target.value = ''; // 같은 파일을 다시 골라도 읽는다
+              }}
+            />
             <button type="button" className="btn btn-sub btn-block" onClick={() => fileRef.current?.click()}>
               <Icon name="upload" size={22} />
               택배사 파일 올리기 (자동 채우기)
             </button>
+            <p className="hint">택배사가 돌려준 엑셀에서 받는 분 연락처와 이름이 같은 주문을 찾아 번호를 채워요.</p>
+            {fileResult && (
+              <div className="stack-sm" aria-live="polite">
+                <p className="mob-note">
+                  {fileResult.file}: <b className="num">{fileResult.filled}</b>건 채웠어요{fileResult.unmatched.length ? `, ${fileResult.unmatched.length}줄은 주문을 찾지 못했어요` : ''}.
+                </p>
+                {fileResult.unmatched.length > 0 && (
+                  <div className="warn-note" role="alert">
+                    <div className="stack-sm">
+                      <p>주문을 찾지 못한 줄이에요. 직접 넣어 주세요.</p>
+                      <ul className="stack-sm">
+                        {fileResult.unmatched.map((u) => (
+                          <li key={u.line}>
+                            {u.line}번째 줄 · {u.name || '이름 없음'} {u.phone} · <span className="num">{u.trackingNo || '번호 없음'}</span>
+                            <br />
+                            <span style={{ fontWeight: 600 }}>{u.reason}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           <ul className="stack-sm">
             {unsent.map((o, i) => {
@@ -169,6 +217,7 @@ export default function TrackingBatch() {
                       onKeyDown={(ev) => onKey(ev, i)}
                     />
                   </div>
+                  {e.no && !isValidTrackingNo(e.no) && <p className="err">숫자 9~14자리로 넣어 주세요 (지금 {e.no.length}자리)</p>}
                 </li>
               );
             })}

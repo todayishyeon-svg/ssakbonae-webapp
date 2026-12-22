@@ -2,15 +2,17 @@ import { useEffect, useRef } from 'react';
 import Button from './Button.jsx';
 
 /** 확인 창. 삭제처럼 되돌리기 어려운 일은 danger로 빨강 버튼을 쓴다 (PRD 4-1).
- *  [확인] → true, [취소] → false, 바깥 누르기·Esc → null (셋 다 구분해야 하는 곳에서 쓴다) */
-export default function ConfirmDialog({ title, body, ok = '확인', cancel = '취소', danger, onClose }) {
+ *  [확인] → true, [취소] → false, 바깥 누르기·Esc → null (셋 다 구분해야 하는 곳에서 쓴다)
+ *  focusCancel: 기본 선택을 [취소]에 둔다(엔터를 쳐도 바뀌지 않게, 예: 송장 받은 뒤 발송완료로 바꿀까요?) */
+export default function ConfirmDialog({ title, body, ok = '확인', cancel = '취소', danger, focusCancel, onClose }) {
   const okRef = useRef(null);
+  const cancelRef = useRef(null);
   useEffect(() => {
-    okRef.current?.focus();
+    (focusCancel ? cancelRef : okRef).current?.focus();
     const onKey = (e) => e.key === 'Escape' && onClose(null);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, focusCancel]);
   return (
     <>
       <div className="dscrim" onClick={() => onClose(null)} />
@@ -24,7 +26,7 @@ export default function ConfirmDialog({ title, body, ok = '확인', cancel = '�
           </p>
         )}
         <div className="row-btns">
-          <Button variant="quiet" onClick={() => onClose(false)}>
+          <Button ref={cancelRef} variant="quiet" onClick={() => onClose(false)}>
             {cancel}
           </Button>
           <Button ref={okRef} variant={danger ? 'danger' : 'primary'} onClick={() => onClose(true)}>

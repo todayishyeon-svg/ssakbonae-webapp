@@ -8,7 +8,7 @@ import { toCsv, csvCell } from './csv.js';
 import { phoneFmt, isValidPhone } from './phone.js';
 import { dateRange, won } from './format.js';
 import { summarize } from './stats.js';
-import { exportRows, EXPORT_TEMPLATES } from './couriers.js';
+import { INVOICE_FORMATS, invoiceRows } from './invoiceFormats.js';
 import { fillTemplate, smsHref } from './sms.js';
 import { trackingLink } from './tracking.js';
 
@@ -63,7 +63,7 @@ describe('송장 파일', () => {
 
   it('기본 양식은 받는분부터 주문번호까지 11칸', () => {
     const o = { id: 'o1', receiverName: '박받음', receiverPhone: '01000002002', receiverZip: '48058', receiverAddress: '부산 해운대구', receiverAddressDetail: '1203호', items: [{ name: '부사 사과', spec: '10kg 상품', price: 59000, qty: 1 }, { name: '김치', spec: '3kg', price: 22000, qty: 2 }], deliveryMemo: '', cafe24OrderNo: '' };
-    const [head, row] = exportRows(EXPORT_TEMPLATES[0], [o], { name: '햇살농원', phone: '054-833-1234', addr: '청송' });
+    const [head, row] = invoiceRows(INVOICE_FORMATS[0], [o], { name: '햇살농원', phone: '054-833-1234', addr: '청송' });
     expect(head).toHaveLength(11);
     expect(row[1]).toBe('010-0000-2002');
     expect(row[4]).toBe('부사 사과 10kg × 1 외 1');
