@@ -53,6 +53,7 @@ export function DataProvider({ children }) {
       );
       return () => offs.forEach((off) => off());
     } catch (error) {
+      reportIfAuthLost(error);
       setErrors({ all: error });
       return undefined;
     }

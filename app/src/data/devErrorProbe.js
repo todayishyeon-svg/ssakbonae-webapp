@@ -5,7 +5,8 @@ import { db } from '../firebase.js';
 
 /** permission-denied: 남의 사용자 문서를 실제로 읽어 보안 규칙이 거절하게 한다 (아무것도 쓰지 않는다) */
 export async function readOtherUsersDoc() {
-  await getDoc(doc(db, 'users', '__dev-error-test-someone-else__'));
+  // __로 감싼 id는 Firestore가 막아서(invalid-argument) 보통 id를 쓴다
+  await getDoc(doc(db, 'users', 'dev-error-test-someone-else'));
 }
 
 /** unavailable·resource-exhausted: 실제로 내기 어려우므로 Firestore가 내는 것과 같은 모양의 오류를 만든다 */

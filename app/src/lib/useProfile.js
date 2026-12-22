@@ -44,6 +44,7 @@ export function useProfile() {
         },
       );
     } catch (error) {
+      reportIfAuthLost(error);
       setState((s) => ({ ...s, loading: false, error }));
       return undefined;
     }

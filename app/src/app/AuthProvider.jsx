@@ -75,7 +75,9 @@ export function AuthProvider({ children }) {
         setSessionExpired(true);
         return;
       }
-      u.getIdToken(true).catch(() => {
+      u.getIdToken(true).catch((e) => {
+        // 인터넷이 잠깐 끊겨 토큰을 못 받은 것은 로그인이 풀린 게 아니다
+        if (e?.code === 'auth/network-request-failed' || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
         setSessionExpired(true);
         firebaseSignOut(auth).catch(() => {});
       });

@@ -63,6 +63,8 @@ function TemplateEditor({ profile }) {
 
   return (
     <>
+      {/* 택배사를 못 불러오면 미리보기는 예시 택배사로 보여 주되, 그 사실을 알린다 */}
+      <ErrorBanner error={couriers.error} onRetry={couriers.retry} />
       <p className="sub">아래 단어 버튼을 누르면 커서가 있는 자리에 들어가요. 보낼 때 실제 이름·번호로 바뀌어요.</p>
       {!farmName && <p className="hint">농가명이 아직 비어 있어요. 설정 &gt; 농가 정보에 넣으면 {'{농가명}'} 자리에 들어가요.</p>}
 

@@ -49,17 +49,21 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `lib/trackingFile.js`: 택배사가 돌려준 파일로 운송장 채우기(SHP-04). `TRACKING_FILE_ALIASES` + 열 이름 패턴, `matchTrackingRows(rows, unsent)` → `{matched, unmatched(줄·이유), missing}`. 받는분 연락처(앞자리 0 복구) + 이름(띄어쓰기 무시)으로 찾고, 같은 분 여러 주문은 차례로. 화면은 `pages/orders/TrackingBatch.jsx`(저장 = 발송완료, 5초 되돌리기, 저장 후 발송 안내 문자 목록).
   - `lib/stats.js`: 대시보드(PRD 7-8). `periodRange(period, today)`(오늘·월요일 시작 주·달, 한국 날짜), `prevRange`(어제·지난주·지난달 = 이번 기간 첫날의 하루 전이 든 기간), `periodText`, `summarize(orders)`(8개 수치 + 기간 안 구매금액 순 `topCustomers` TOP 10, 고객 id 또는 주문자 연락처로 묶음), `compare`·`deltaText`(DSH-07 "어제보다 +3건"), `dashboard(orders, period, today)`. 홈(`pages/Home.jsx`)은 `orderRangeQuery(이전 기간 첫날, 이번 기간 끝날)` 하나를 구독해 나눠 계산하고, 카드를 누르면 `/orders?period=&tab=`로 간다. 100만 원 넘는 금액은 `.stat .v.money.long`이 카드 폭에 맞춰 줄인다.
   - `lib/useCollection.js`: `useCollection(query)` → `{data, loading, error, fromCache, retry}`. 오류가 나면 `components/ErrorBanner.jsx`(빨간 띠 + [다시 불러오기])를 보여 준다.
+  - 오류 점검: Firestore 오류를 받는 곳(`useCollection`·`useProfile`·`DataContext` onError, `useFirestoreAction`, `Feedback`의 sync-error·처리 안 된 Firebase 오류)은 모두 한국어로 보여 주고 `lib/authLost.js`의 `reportIfAuthLost(error)`를 부른다(unauthenticated·auth/user-token-expired 등 → AuthProvider가 토큰을 새로 받아 보고 안 되면 로그아웃).
+  - 설정 > [오류 메시지 시험](`pages/settings/ErrorTester.jsx`, `data/devErrorProbe.js`): `import.meta.env.DEV`일 때만 lazy import라 배포 빌드에 없다. permission-denied는 남의 `users/` 문서를 실제로 읽고, unavailable·resource-exhausted는 `FirestoreError`를 만든다. 문서 id를 `__…__`로 쓰면 invalid-argument가 난다.
   - `lib/useFirestoreAction.js`: `run(task, {success})` → `{ok, result}`, 그리고 `busy`. `success`는 문구나 `(result) => 문구`. 성공·실패·오프라인 토스트를 띄우고 두 번 눌러도 한 번만 실행한다. 실패해도 입력값은 건드리지 않는다.
   - `components/OfflineBanner.jsx`(`AppLayout`에 있음): 끊기면 맨 위에 고정 띠를 띄운다. 띠 높이는 `--offline-h`로 알려 머리글을 아래로 민다.
 - **로그인:** Google 로그인(Firebase Auth)이 된다.
   - `app/AuthProvider.jsx`: `useAuth()` → `{user:{uid,name,email,photoURL}, loading, signIn(mode), signOut, authError, setup, retrySetup}`. `signIn('popup')`은 PC, `signIn('redirect')`는 모바일·태블릿이고, 팝업이 막히면 redirect로 다시 한다.
-  - `app/ProtectedRoute.jsx`: 로그인 전이면 `/login?next=원래주소`로 보낸다. `GuestOnly`는 로그인한 채 `/login`에 오면 `next`(없으면 `/`)로 보낸다.
+  - `app/ProtectedRoute.jsx`: 로그인 전이면 `/login?next=원래주소`로 보낸다.
+  - 로그인 풀림: 이 탭에서 [로그아웃]을 누르지 않았는데 user가 null이 되면(다른 탭 로그아웃, 토큰 갱신 실패) `useAuth().sessionExpired`가 켜지고, 로그인 화면(`SessionExpiredNotice`)이 "로그인이 풀렸어요"를 보여 준다. 다시 로그인하면 꺼진다. `GuestOnly`는 로그인한 채 `/login`에 오면 `next`(없으면 `/`)로 보낸다.
   - 로그인하면 `data/userSetup.js`의 `ensureUserSetup()`이 `users/{uid}`가 없을 때만 writeBatch 한 번으로 문서·등급 2개(`g-basic` 일반회원 isDefault, `g-regular` 정회원)·택배사 5곳(`cr-cj` 등, CJ isDefault)을 만든다. 15초 안에 끝나지 않거나 실패하면 오류 화면과 [다시 시도]를 보여 준다.
   - 인앱 브라우저(`lib/inAppBrowser.js`)는 로그인 버튼 대신 안내와 [주소 복사]를 보여 준다.
   - 오류 문구는 `lib/firebaseErrors.js`의 `toKoreanMessage(error)`로 만든다(모르는 코드는 "(오류 코드: …)"를 붙인다). `popup-closed-by-user`는 알리지 않는다.
 - **Firebase:** `app/src/firebase.js`가 `.env`의 `VITE_FIREBASE_*` 6개로 초기화하고 `app`, `auth`, `googleProvider`, `db`(persistentLocalCache + 여러 탭)를 내보낸다. 값이 비면 `firebaseConfigError`를 내보내고, `app/App.jsx`가 안내 화면을 보여 준다.
 - **설치만 하고 아직 안 쓰는 패키지:** `dayjs`(날짜는 아직 `lib/format.js`가 직접 계산), `react-daum-postcode`(주소 검색은 아직 `components/AddressSearch.jsx`가 스크립트를 직접 불러옴).
-- **Firebase 설정 파일(저장소 맨 위):** `firestore.rules`, `firestore.indexes.json`, `firebase.json`(hosting은 `app/dist`, SPA rewrite). 아직 배포하지 않았다.
+- **Firebase 설정 파일(저장소 맨 위):** `firestore.rules`, `firestore.indexes.json`, `firebase.json`(hosting은 `app/dist`, SPA rewrite, 에뮬레이터 firestore 8080). 아직 배포하지 않았다. 2026-12-22 확인: 실제 프로젝트는 지금 규칙이 열려 있어 남의 `users/` 문서도 읽힌다(규칙 배포 필요).
+  - 규칙 검사: 고객은 이름(빈칸만 X)과 `phoneDigits`, 주문은 `receiverZip` 숫자 5자리·`receiverAddress`·`receiverAddressDetail`(빈칸만 X)·`shipStatus`(unsent|sent)·정수 `totalAmount` ≥ 0. update도 고친 뒤 문서 전체를 검사한다. 앱 검사(`validateOrderForm`, 카페24 `orderProblem`·`REQUIRED_FIELDS`의 receiverZip)도 같게 맞춘다.
 - **아직 없는 것:** PWA 설정.
 
 ## 명령어 (`app/`에서 실행)
@@ -79,9 +83,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `src/lib/stats.test.js`: 기간(월요일·해 넘는 주·월말·윤년·이전 기간), 합계, TOP 10 정렬, 증감 문장
   - `src/lib/products.test.js`: 상품 가격 칸, 검사, 검색, 정렬
   - `src/lib/customerCsv.test.js`: 고객 파일 검사·덮어쓰기·백업, EUC-KR CSV·.xlsx 읽기
-  - `rules-test/`는 에뮬레이터가 없으면 건너뛴다.
-- `npm run test:rules`: Firestore 에뮬레이터를 켜서 `rules-test/`(보안 규칙 + repository.js)를 돌린다. 데모 프로젝트 `demo-ssakbonae`를 쓰고, 두 파일은 차례로 돈다.
-  - `npx firebase-tools@14`를 받아 쓴다(최신 16은 Java 25 이상이 필요하고, 이 PC는 Java 21이다).
+  - `tests/`(`firestore.rules.test.js` 규칙 23개, `repository.test.js`)는 에뮬레이터가 없으면 건너뛴다.
+- `npm run test:rules`: Firestore 에뮬레이터를 켜서 `tests/`(보안 규칙 + repository.js)를 돌린다. 데모 프로젝트 `demo-ssakbonae`를 쓰고, 두 파일은 차례로 돈다.
+  - 개발 의존성 `firebase-tools@^14`를 쓴다(최신 16은 Java 25 이상이 필요하고, 이 PC는 Java 21이다). 끝나면 `app/firestore-debug.log`가 남으니 지운다.
 
 ## 앱 구조 (`app/src`)
 

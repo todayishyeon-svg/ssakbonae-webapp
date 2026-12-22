@@ -38,6 +38,7 @@ export function useCollection(query) {
         },
       );
     } catch (error) {
+      reportIfAuthLost(error);
       setState({ ...EMPTY, error });
       return undefined;
     }

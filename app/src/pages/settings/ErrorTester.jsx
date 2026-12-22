@@ -19,7 +19,7 @@ export default function ErrorTester() {
   const [last, setLast] = useState(null); // { code, error }
 
   const fire = async (c) => {
-    const { ok, error } = await run(c.task, { success: '오류가 나지 않았어요. 규칙을 확인해 주세요' });
+    const { ok, error } = await run(c.task, { success: '오류가 나지 않았어요. Firestore 보안 규칙이 아직 배포되지 않았을 수 있어요 (firebase deploy --only firestore:rules)' });
     setLast(ok ? null : { code: c.code, error });
   };
 
