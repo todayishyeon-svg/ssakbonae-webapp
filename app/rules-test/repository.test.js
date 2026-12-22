@@ -224,4 +224,36 @@ describe.skipIf(!hasEmulator)('repository.js (에뮬레이터)', () => {
     expect(await repo.get('customers', customerId)).toMatchObject({ name: '박새봄', totalAmount: 30000, orderCount: 1, lastOrderDate: '2026-12-22' });
     expect(await repo.get('orders', id)).toMatchObject({ customerId, paid: true, paidAt: expect.any(String) });
   });
+
+  it('주문 복제: 10명 연속 등록 → 주문 10건·주문자 누적값, [취소]는 되돌리고 원본은 그대로 (PRD 7-10)', async () => {
+    const store = await import('../src/data/orderStore.js');
+    const clone = await import('../src/features/orders/cloneOrder.js');
+    const { toCustomerDoc } = await import('../src/lib/customers.js');
+    const cid = await repo.add('customers', toCustomerDoc({ name: '김영희', phone: '010-1234-5678', registeredAt: '2026-12-01' }, { isNew: true }));
+    const srcDoc = { customerId: cid, buyerName: '김영희', buyerPhone: '010-1234-5678', receiverName: '김영희', receiverPhone: '010-1234-5678', receiverZip: '06236', receiverAddress: '서울 강남구 테헤란로 1', receiverAddressDetail: '101호', deliveryMemo: '', items: [{ productId: 'p1', name: '사과', spec: '5kg', price: 30000, qty: 1 }], shippingFee: 4000, totalAmount: 34000, orderDate: '2026-12-01', payerName: '김입금', paid: true, searchText: '' };
+    const { id: srcId } = await store.saveOrder({ doc: srcDoc, orders: [], customers: [{ id: cid }] });
+    const src = await repo.get('orders', srcId);
+    const draft = clone.makeCloneDraft({ ...src, id: srcId }, '2026-12-22');
+
+    const ids = [];
+    for (let n = 0; n < 10; n++) {
+      const orders = await repo.listOnce('orders');
+      const receiver = { receiverName: `받는이${n}`, receiverPhone: `0107000000${n}`, receiverZip: '1', receiverAddress: '주소', receiverAddressDetail: '없음', deliveryMemo: '' };
+      const r = await clone.saveOneClone({ draft, receiver, paid: false, payerName: draft.payerName, receiverCustomer: n === 0 ? toCustomerDoc({ name: '받는이0', phone: '01070000000', registeredAt: '2026-12-22' }, { isNew: true }) : null, orders, customers: [{ id: cid }] });
+      ids.push(r.id);
+      if (n === 0) expect(await repo.get('customers', r.alsoCustomerId)).toMatchObject({ name: '받는이0', totalAmount: 0, orderCount: 0 });
+    }
+    expect((await repo.listOnce({ col: 'orders', where: [['copiedFrom', '==', srcId]] })).length).toBe(10);
+    expect(await repo.get('customers', cid)).toMatchObject({ totalAmount: 34000 * 11, orderCount: 11, lastOrderDate: '2026-12-22' });
+    expect(await repo.get('orders', ids[3])).toMatchObject({ copiedFrom: srcId, shipStatus: 'unsent', paid: false, courierId: '', trackingNo: '', source: 'manual', payerName: '김입금', receiverName: '받는이3', orderDate: '2026-12-22' });
+
+    // [취소] 1건: 삭제 + 누적값 되돌리기
+    const orders = await repo.listOnce('orders');
+    await clone.cancelClone(orders.find((o) => o.id === ids[9]), { orders, customers: [{ id: cid }] });
+    expect(await repo.get('orders', ids[9])).toBeNull();
+    expect(await repo.get('customers', cid)).toMatchObject({ totalAmount: 34000 * 10, orderCount: 10 });
+
+    // 원본 주문은 한 글자도 바뀌지 않았다
+    expect(await repo.get('orders', srcId)).toEqual(src);
+  });
 });

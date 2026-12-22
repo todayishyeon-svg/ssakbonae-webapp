@@ -51,6 +51,15 @@ function fromOrder(o) {
   };
 }
 
+/** 복제 화면 [바꾸기]: 주문자·상품·배송비·입금자명은 원본에서, 받는 사람은 새로, 날짜는 오늘·미입금. 저장하면 새 주문(copiedFrom) */
+function fromCopy(o, customers) {
+  const base = fromOrder(o);
+  const c = customers.find((x) => x.id === o.customerId);
+  const blankRecv = { receiverName: '', receiverPhone: '', receiverZip: '', receiverAddress: '', receiverAddressDetail: '', deliveryMemo: '' };
+  const buyerAddr = c ? { buyerZip: c.zipcode || '', buyerAddress: c.address || '', buyerAddressDetail: c.addressDetail || '' } : {};
+  return { ...base, ...buyerAddr, ...(base.sameAsBuyer ? {} : blankRecv), deliveryMemo: '', orderDate: todayKST(), paid: false, copiedFrom: o.id };
+}
+
 /** 기존 고객을 고르면 customerId·연락처·주소를 채운다 */
 function fromCustomer(c, base) {
   return {
@@ -71,12 +80,15 @@ export function scrollToFirstError() {
 
 export default function OrderForm() {
   const { id } = useParams();
+  const [params] = useSearchParams();
   const d = useData();
   const editing = id ? d.orders.find((o) => o.id === id) : null;
-  const title = id ? '주문 수정' : '주문 등록';
+  const copyId = !id ? params.get('copy') : null;
+  const copyFrom = copyId ? d.orders.find((o) => o.id === copyId) : null;
+  const title = id ? '주문 수정' : copyId ? '주문 등록 (복제)' : '주문 등록';
 
   // 주문·고객을 다 불러온 뒤에 폼을 만든다 (수정할 주문, ?customer= 고객을 채우려면 필요)
-  if (d.loading || (id && !editing)) {
+  if (d.loading || (id && !editing) || (copyId && !copyFrom)) {
     return (
       <Page title={title} back={id ? `/orders/${id}` : '/orders'} narrow>
         <ErrorBanner error={d.error} onRetry={d.retry} />
@@ -84,10 +96,10 @@ export default function OrderForm() {
       </Page>
     );
   }
-  return <OrderFields key={id || 'new'} editing={editing} title={title} />;
+  return <OrderFields key={id || (copyId ? `copy-${copyId}` : 'new')} editing={editing} copyFrom={copyFrom} title={title} />;
 }
 
-function OrderFields({ editing, title }) {
+function OrderFields({ editing, copyFrom, title }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const bp = useBreakpoint();
@@ -95,7 +107,7 @@ function OrderFields({ editing, title }) {
   const { customers, products, grades, settings, actions, error, retry } = useData();
   const { confirm } = useFeedback();
   const { run, busy } = useFirestoreAction();
-  const draftKey = `ssakbonae:draft:order:${editing?.id || 'new'}`;
+  const draftKey = `ssakbonae:draft:order:${editing?.id || (copyFrom ? `copy-${copyFrom.id}` : 'new')}`;
 
   const [f, setF] = useState(() => {
     try {
@@ -105,6 +117,7 @@ function OrderFields({ editing, title }) {
       /* 임시 저장이 깨졌으면 무시하고 새로 시작 */
     }
     if (editing) return fromOrder(editing);
+    if (copyFrom) return fromCopy(copyFrom, customers);
     const c = customers.find((x) => x.id === params.get('customer'));
     return c ? fromCustomer(c, emptyForm(settings)) : emptyForm(settings);
   });
@@ -181,7 +194,7 @@ function OrderFields({ editing, title }) {
         }
       }
     }
-    const doc = toOrderDoc(f, customerId);
+    const doc = { ...toOrderDoc(f, customerId), ...(f.copiedFrom && !editing && { copiedFrom: f.copiedFrom }) };
     const { ok, result } = await run(() => actions.saveOrder({ doc, prev: editing, newCustomer }), {
       success: newCustomer ? `주문을 저장했어요. ${josa(doc.buyerName, '을/를')} 고객으로도 등록했어요` : '주문을 저장했어요',
     });

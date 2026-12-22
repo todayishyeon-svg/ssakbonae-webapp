@@ -9,7 +9,7 @@ import { useBreakpoint } from '../../lib/useBreakpoint.js';
 import { useData } from '../../data/DataContext.jsx';
 import { useOrderList } from '../../features/orders/useOrderList.js';
 import { useOrderActions } from '../../features/orders/orderActions.js';
-import { AddressCheck, DateChips, OrderCard, OrderDetail, OrderMissing, OrdersEmpty, OrdersNoMatch, SourceTag, StatusTabs } from './OrderParts.jsx';
+import { AddressCheck, CloneButton, DateChips, OrderCard, OrderDetail, OrderMissing, OrdersEmpty, OrdersNoMatch, SourceTag, StatusTabs } from './OrderParts.jsx';
 import { shortDate, won } from '../../lib/format.js';
 import { isShipped, orderSummary, payerOf } from '../../lib/orders.js';
 import { phoneFmt } from '../../lib/phone.js';
@@ -317,6 +317,7 @@ function DesktopOrders({ id }) {
                     <th scope="col">발송</th>
                     <th scope="col">택배 · 운송장</th>
                     <th scope="col">출처</th>
+                    <th scope="col">복제</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -360,6 +361,9 @@ function DesktopOrders({ id }) {
                       <td>
                         <SourceTag o={x} />
                         {x.source !== 'cafe24' && !x.copiedFrom && <span className="src">직접</span>}
+                      </td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <CloneButton o={x} />
                       </td>
                     </tr>
                   ))}

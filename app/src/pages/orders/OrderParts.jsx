@@ -83,6 +83,32 @@ export function OrdersNoMatch({ ol }) {
   return <NoMatch title="찾는 주문이 없어요" onReset={ol.reset} />;
 }
 
+/** 목록 카드·표의 [복제] → 주문 복제 화면 (S15) */
+export function CloneButton({ o }) {
+  const navigate = useNavigate();
+  return (
+    <button type="button" className="btn btn-quiet clone-btn" onClick={(e) => { e.stopPropagation(); navigate(`/orders/${o.id}/clone`); }} aria-label={`${o.buyerName}님 주문 복제`}>
+      <Icon name="copy" size={20} />
+      복제
+    </button>
+  );
+}
+
+/** 상세: 복제로 만든 주문이면 원본 주문 링크 (ORD-13) */
+function CopiedFrom({ o }) {
+  const navigate = useNavigate();
+  const { orders } = useData();
+  if (!o.copiedFrom) return null;
+  const src = orders.find((x) => x.id === o.copiedFrom);
+  if (!src) return <p className="hint copied-from"><Icon name="copy" size={18} />지운 주문에서 복제했어요</p>;
+  return (
+    <button type="button" className="link copied-from" onClick={() => navigate(`/orders/${src.id}`)}>
+      <Icon name="copy" size={18} />
+      {kDate(src.orderDate)} {src.buyerName}님 주문에서 복제
+    </button>
+  );
+}
+
 /* ---------- 주문 카드 (모바일 · 태블릿) ---------- */
 export function OrderCard({ o, selected, onSelect, active, onOpen, compact }) {
   const act = useOrderActions();
@@ -121,9 +147,10 @@ export function OrderCard({ o, selected, onSelect, active, onOpen, compact }) {
         </button>
       </div>
       {!compact && (
-        <div className="ocard-tgs">
+        <div className="ocard-tgs with-clone">
           <ShipToggle on={isShipped(o)} onClick={() => act.toggleShip(o)} wide />
           <PayToggle on={o.paid} onClick={() => act.togglePay(o)} wide />
+          <CloneButton o={o} />
         </div>
       )}
     </li>
@@ -164,6 +191,7 @@ export function OrderDetail({ o, onDeleted }) {
           <span>{kDate(o.orderDate)} 주문</span>
           <span className={`src ${o.source === 'cafe24' ? 'src-c24' : ''}`}>{sourceLabel(o)} 등록</span>
         </p>
+        <CopiedFrom o={o} />
         <h2 className="t-title" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
           {o.buyerName}
           {o.receiverName !== o.buyerName && (

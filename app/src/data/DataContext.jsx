@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 // 주문 쓰기는 orderStore.js(고객 누적값을 같은 writeBatch에서 함께 고침)로 한다.
 import * as repo from './repository.js';
 import * as orderStore from './orderStore.js';
+import { saveOneClone, cancelClone } from '../features/orders/cloneOrder.js';
 import { DEFAULT_SETTINGS } from './defaults.js';
 import { useAuth } from '../app/AuthProvider.jsx';
 import { customerStats } from '../lib/stats.js';
@@ -104,10 +105,15 @@ export function DataProvider({ children }) {
         });
       },
       deleteOrders: (ids) => orderStore.deleteOrders(byIds(ids), { orders, customers }),
-      // 주문 복제·카페24 가져오기는 다음 단계에서 연결한다
-      addOrders: async () => {
-        throw new Error(NOT_YET);
+      /** 주문 복제 1건 저장 (PRD 7-10). 원본은 바꾸지 않는다 → { id, alsoCustomerId, doc } */
+      saveClone: (args) => saveOneClone({ ...args, orders, customers }),
+      /** 방금 복제한 주문 [취소]: 삭제 + 주문자 누적값 되돌리기 */
+      cancelClone: (id) => {
+        const o = orders.find((x) => x.id === id);
+        if (!o) return Promise.resolve(); // 이미 지워졌으면 할 일 없음
+        return cancelClone(o, { orders, customers });
       },
+      // 카페24 가져오기는 다음 단계에서 연결한다
       importOrders: async () => {
         throw new Error(NOT_YET);
       },

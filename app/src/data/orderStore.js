@@ -26,11 +26,17 @@ function customerOps({ before = [], after = [], orders, customers, skipIds = [] 
 /**
  * 주문 저장. doc = toOrderDoc(...) 결과.
  *  - prev: 고치는 주문(새 주문이면 없음)
- *  - newCustomer: "고객으로도 등록할까요?"에 [등록]이면 toCustomerDoc(..., {isNew:true}) 결과
+ *  - newCustomer: "고객으로도 등록할까요?"에 [등록]이면 toCustomerDoc(..., {isNew:true}) 결과 (이 주문의 주문자가 된다)
+ *  - alsoCustomer: 주문과 상관없이 같은 batch로 새로 등록할 고객(복제 화면의 받는 사람). 누적값은 0으로 시작한다
  * → { id, customerId }
  */
-export async function saveOrder({ doc, prev, newCustomer, orders, customers }) {
+export async function saveOrder({ doc, prev, newCustomer, alsoCustomer, orders, customers }) {
   const ops = [];
+  let alsoId = '';
+  if (alsoCustomer) {
+    alsoId = newId('customers');
+    ops.push({ type: 'set', col: 'customers', id: alsoId, data: { ...alsoCustomer, totalAmount: 0, orderCount: 0, lastOrderDate: '' } });
+  }
   let order = { ...doc };
   let newCid = '';
   if (newCustomer) {
@@ -45,7 +51,7 @@ export async function saveOrder({ doc, prev, newCustomer, orders, customers }) {
   else ops.push({ type: 'set', col: 'orders', id, data: { ...newOrderDefaults(), ...order, paidAt } });
   ops.push(...customerOps({ before: prev ? [prev] : [], after: [{ ...order, id }], orders, customers, skipIds: [newCid] }));
   await batchWrite(ops);
-  return { id, customerId: order.customerId };
+  return { id, customerId: order.customerId, alsoCustomerId: alsoId };
 }
 
 /** 주문 여러 건 지우기 + 고객 누적값 빼기. 되돌리기 함수를 돌려준다 */
