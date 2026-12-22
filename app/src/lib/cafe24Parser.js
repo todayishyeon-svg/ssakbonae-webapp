@@ -127,11 +127,13 @@ export function rowsToOrders(rows, mapping, today) {
   });
   const get = (r, f) => (idx[f] === undefined ? '' : String(r[idx[f]] ?? '').trim());
   const hasDetail = idx.receiverAddressDetail !== undefined;
+  // 합계·소계 줄: 주문번호 칸에 '합계' 같은 글자가 있거나, 주문자·상품이 모두 비었다
+  const isSummary = (no, r) => /^(합\s*계|총\s*계|소\s*계|total)/i.test(no) || (!get(r, 'buyerName') && !get(r, 'buyerPhone') && !get(r, 'productName'));
 
   const byNo = new Map();
   for (const r of body) {
     const no = get(r, 'cafe24OrderNo');
-    if (!no) continue; // 빈 줄·합계 줄
+    if (!no || isSummary(no, r)) continue; // 빈 줄·합계 줄
     let o = byNo.get(no);
     if (!o) {
       const buyerName = get(r, 'buyerName');
@@ -152,7 +154,7 @@ export function rowsToOrders(rows, mapping, today) {
         deliveryMemo: get(r, 'deliveryMemo'),
         items: [],
         shippingFee: int(get(r, 'shippingFee')),
-        paidAmount: int(get(r, 'amount')),
+        paidAmount: get(r, 'amount') === '' ? null : int(get(r, 'amount')), // 칸이 비면 null, 0원 결제(적립금 전액)는 0
       };
       byNo.set(no, o);
     }
@@ -162,8 +164,8 @@ export function rowsToOrders(rows, mapping, today) {
   return [...byNo.values()].map(({ paidAmount, ...o }) => {
     const goods = o.items.reduce((a, x) => a + x.price * x.qty, 0);
     // 판매가 칸이 없고 상품이 하나면 결제금액에서 단가를 거꾸로 구한다
-    if (goods === 0 && o.items.length === 1 && paidAmount) o.items[0].price = Math.max(0, Math.round((paidAmount - o.shippingFee) / o.items[0].qty));
-    return { ...o, totalAmount: paidAmount || goods + o.shippingFee };
+    if (goods === 0 && o.items.length === 1 && paidAmount > 0) o.items[0].price = Math.max(0, Math.round((paidAmount - o.shippingFee) / o.items[0].qty));
+    return { ...o, totalAmount: paidAmount ?? goods + o.shippingFee };
   });
 }
 

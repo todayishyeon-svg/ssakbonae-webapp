@@ -8,6 +8,7 @@ import ErrorBanner from '../../components/ErrorBanner.jsx';
 import { Spinner, Steps } from '../../components/ui.jsx';
 import { useData } from '../../data/DataContext.jsx';
 import { useFirestoreAction } from '../../lib/useFirestoreAction.js';
+import { useFeedback } from '../../components/Feedback.jsx';
 import { readSheetRows } from '../../lib/spreadsheet.js';
 import { autoMap, FIELD_LABELS, IGNORE, mappingComplete, mappingToSave, missingRequired, orderProblem, rowsToOrders, splitDuplicates } from '../../lib/cafe24Parser.js';
 import { todayKST, won } from '../../lib/format.js';
@@ -21,6 +22,7 @@ export default function ImportWizard() {
   const navigate = useNavigate();
   const { orders, settings, actions, loading, error: loadError, retry } = useData();
   const { run, busy } = useFirestoreAction();
+  const { toast } = useFeedback();
   const inputRef = useRef(null);
   const [step, setStep] = useState(0);
   const [file, setFile] = useState(null);
@@ -99,10 +101,13 @@ export default function ImportWizard() {
   const doImport = async () => {
     if (!parsed?.ok.length || busy) return;
     setProgress({ done: 0, total: parsed.ok.length });
-    const { ok, result } = await run(() => actions.importOrders(parsed.ok, { onProgress: (done, total) => setProgress({ done, total }) }), {
+    const { ok, result, error: saveError } = await run(() => actions.importOrders(parsed.ok, { onProgress: (done, total) => setProgress({ done, total }) }), {
       success: (r) => `주문 ${r.saved}건을 가져왔어요${r.newCustomers ? `. 새 고객 ${r.newCustomers}명도 등록했어요` : ''}`,
     });
     setProgress(null);
+    if (!ok && saveError?.savedSoFar > 0) {
+      toast.info(`${saveError.savedSoFar}건은 저장했어요. 나머지는 저장하지 못했어요. [가져오기]를 다시 누르면 남은 주문만 가져와요.`);
+    }
     if (ok && result) navigate('/orders?period=all', { replace: true });
   };
 
@@ -131,7 +136,16 @@ export default function ImportWizard() {
 
       {step === 0 && (
         <div className="stack">
-          <input ref={inputRef} type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => load(e.target.files?.[0])} />
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            hidden
+            onChange={(e) => {
+              load(e.target.files?.[0]);
+              e.target.value = ''; // 같은 파일을 고쳐서 다시 골라도 읽는다
+            }}
+          />
           <button
             type="button"
             className={`drop ${over ? 'over' : ''}`}
@@ -255,6 +269,7 @@ export default function ImportWizard() {
           </div>
           {parsed.bad.length > 0 && (
             <div className="warn-note" role="alert">
+              <div className="stack-sm">
               <p><b>가져올 수 없는 주문 {parsed.bad.length}건</b>은 빼고 가져와요. 카페24에서 고친 뒤 다시 받아 주세요.</p>
               <ul>
                 {parsed.bad.slice(0, 5).map(({ o, why }) => (
@@ -263,6 +278,7 @@ export default function ImportWizard() {
                   </li>
                 ))}
               </ul>
+              </div>
             </div>
           )}
           {parsed.ok.length > 0 ? (
@@ -300,7 +316,7 @@ export default function ImportWizard() {
               </button>
             </>
           ) : (
-            <p className="mob-note">새로 가져올 주문이 없어요. 모두 이미 가져온 주문이에요.</p>
+            <p className="mob-note">{parsed.bad.length > 0 ? '새로 가져올 수 있는 주문이 없어요. 위 주문을 카페24에서 고친 뒤 다시 받아 주세요.' : '새로 가져올 주문이 없어요. 모두 이미 가져온 주문이에요.'}</p>
           )}
           <button type="button" className="btn btn-quiet btn-block" onClick={() => setStep(skippedMap ? 0 : 1)} disabled={busy}>
             이전 단계

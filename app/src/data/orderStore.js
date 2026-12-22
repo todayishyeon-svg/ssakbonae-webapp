@@ -147,7 +147,13 @@ export async function importCafe24Orders(list, { orders, customers, grades = [],
       }
       if (c) c.lastOrderDate = last;
     }
-    await batchWrite(ops);
+    try {
+      await batchWrite(ops);
+    } catch (error) {
+      // 앞 묶음은 이미 저장됐다: 몇 건까지 저장했는지 알려서 화면이 안내하게 한다 (다시 가져오면 저장된 건 건너뜀)
+      error.savedSoFar = i;
+      throw error;
+    }
     onProgress?.(Math.min(i + CHUNK, fresh.length), fresh.length);
   }
   return { saved: fresh.length, skipped: list.length - fresh.length, newCustomers };

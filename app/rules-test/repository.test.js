@@ -280,5 +280,5 @@ describe.skipIf(!hasEmulator)('repository.js (에뮬레이터)', () => {
     const again = await store.importCafe24Orders(list.slice(0, 3), { orders: await repo.listOnce('orders'), customers: cs, grades: [] });
     expect(again).toEqual({ saved: 0, skipped: 3, newCustomers: 0 });
     expect((await repo.listOnce('orders')).length).toBe(250);
-  });
+  }, 30000); // 250건이라 기본 5초보다 오래 걸릴 수 있다
 });
