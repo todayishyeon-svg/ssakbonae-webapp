@@ -74,8 +74,28 @@ function InAppGuide() {
   );
 }
 
+/** 직접 로그아웃하지 않았는데 로그인이 풀려서 온 경우 (다른 탭에서 로그아웃, 로그인 시간이 지남) */
+function SessionExpiredNotice() {
+  const { sessionExpired } = useAuth();
+  if (!sessionExpired) return null;
+  return (
+    <div className="inapp" role="alert">
+      <p className="inapp-t">
+        <Icon name="info" size={24} />
+        로그인이 풀렸어요
+      </p>
+      <p>다른 창에서 로그아웃했거나 로그인한 지 오래돼서 풀렸어요. 아래 버튼을 눌러 다시 로그인해 주세요. 저장한 정보는 그대로 있어요.</p>
+    </div>
+  );
+}
+
 function LoginAction() {
-  return isInAppBrowser() ? <InAppGuide /> : <GoogleButton />;
+  return (
+    <>
+      <SessionExpiredNotice />
+      {isInAppBrowser() ? <InAppGuide /> : <GoogleButton />}
+    </>
+  );
 }
 
 /** redirect 로그인이 실패하고 돌아왔으면 알려 준다 */

@@ -21,7 +21,11 @@ describe('주문 저장', () => {
     const e = validateOrderForm(form({ buyerName: '', buyerZip: '', buyerAddress: '', items: [], payerName: '가'.repeat(21) }));
     expect(Object.keys(e).sort()).toEqual(['buyerAddress', 'buyerName', 'items', 'payerName']);
     expect(e.buyerAddress).toContain('주문자 주소가 없어요');
-    const r = validateOrderForm(form({ sameAsBuyer: false, receiverName: '박', receiverPhone: '0101', receiverZip: '1', receiverAddress: '주소', receiverAddressDetail: ' ' }));
+    const r = validateOrderForm(form({ sameAsBuyer: false, receiverName: '박', receiverPhone: '0101', receiverZip: '06236', receiverAddress: '주소', receiverAddressDetail: ' ' }));
+    // 우편번호는 보안 규칙과 같이 숫자 5자리만
+    expect(validateOrderForm(form({ buyerZip: '1234' })).buyerAddress).toContain('우편번호가 이상해요');
+    expect(validateOrderForm(form({ buyerZip: 6236 })).buyerAddress).toContain('우편번호가 이상해요');
+    expect(validateOrderForm(form({ buyerAddress: '   ' })).buyerAddress).toBeTruthy();
     expect(Object.keys(r).sort()).toEqual(['receiverAddressDetail', 'receiverPhone']);
   });
 

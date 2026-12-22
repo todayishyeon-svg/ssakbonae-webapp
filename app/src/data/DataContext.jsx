@@ -7,6 +7,7 @@ import { saveOneClone, cancelClone } from '../features/orders/cloneOrder.js';
 import { DEFAULT_SETTINGS } from './defaults.js';
 import { useAuth } from '../app/AuthProvider.jsx';
 import { customerStats } from '../lib/stats.js';
+import { reportIfAuthLost } from '../lib/authLost.js';
 import { digits, todayKST } from '../lib/format.js';
 
 const DataCtx = createContext(null);
@@ -28,7 +29,10 @@ export function DataProvider({ children }) {
       setErrors({});
       return undefined;
     }
-    const fail = (key) => (error) => setErrors((e) => ({ ...e, [key]: error }));
+    const fail = (key) => (error) => {
+      reportIfAuthLost(error);
+      setErrors((e) => ({ ...e, [key]: error }));
+    };
     const ok = (key) => setErrors((e) => (e[key] ? { ...e, [key]: null } : e));
     try {
       const offs = COLS.map((col) =>

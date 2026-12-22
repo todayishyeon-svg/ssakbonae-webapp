@@ -69,6 +69,7 @@ describe('주문 복제 (PRD 7-10)', () => {
   it('받는 사람 칸을 검사해요', () => {
     const e = validateCloneReceiver({ receiverName: '', receiverPhone: '0101', receiverZip: '', receiverAddress: '', receiverAddressDetail: '' }, '');
     expect(Object.keys(e).sort()).toEqual(['payerName', 'receiverAddress', 'receiverAddressDetail', 'receiverName', 'receiverPhone']);
-    expect(validateCloneReceiver({ receiverName: '가', receiverPhone: '010-1111-2222', receiverZip: '1', receiverAddress: 'a', receiverAddressDetail: '없음' }, '나')).toEqual({});
+    expect(validateCloneReceiver({ receiverName: '가', receiverPhone: '010-1111-2222', receiverZip: '06236', receiverAddress: 'a', receiverAddressDetail: '없음' }, '나')).toEqual({});
+    expect(validateCloneReceiver({ receiverName: '가', receiverPhone: '010-1111-2222', receiverZip: '1', receiverAddress: 'a', receiverAddressDetail: '없음' }, '나').receiverAddress).toContain('우편번호');
   });
 });

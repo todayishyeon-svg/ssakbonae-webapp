@@ -6,11 +6,12 @@ import { useAuth } from '../../app/AuthProvider.jsx';
 import { toKoreanMessage } from '../../lib/firebaseErrors.js';
 import { useData } from '../../data/DataContext.jsx';
 import { useFeedback } from '../../components/Feedback.jsx';
+import ErrorBanner from '../../components/ErrorBanner.jsx';
 
 export default function Me() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
-  const { settings } = useData();
+  const { settings, error, retry } = useData();
   const { confirm, toast } = useFeedback();
   const name = user?.name || '';
 
@@ -27,6 +28,7 @@ export default function Me() {
 
   return (
     <Page title="내 정보" back="/more" backMobileOnly narrow>
+      <ErrorBanner error={error} onRetry={retry} />
       <section className="card pad" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem', textAlign: 'center' }}>
         <span className="avatar" style={{ width: '5.5rem', height: '5.5rem', fontSize: '2.25rem' }}>{name.slice(0, 1) || '나'}</span>
         <p className="t-title">{name || '이름 없음'}</p>

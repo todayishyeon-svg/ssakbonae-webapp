@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { subscribe } from '../data/repository.js';
 import { useAuth } from '../app/AuthProvider.jsx';
+import { reportIfAuthLost } from './authLost.js';
 
 const EMPTY = { data: [], loading: false, error: null, fromCache: false };
 
@@ -31,7 +32,10 @@ export function useCollection(query) {
       return subscribe(
         queryRef.current,
         (data, meta) => setState({ data, loading: false, error: null, fromCache: meta.fromCache }),
-        (error) => setState((s) => ({ ...s, loading: false, error })),
+        (error) => {
+          reportIfAuthLost(error);
+          setState((s) => ({ ...s, loading: false, error }));
+        },
       );
     } catch (error) {
       setState({ ...EMPTY, error });

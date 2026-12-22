@@ -2,6 +2,7 @@
 // 비어 있는 칸은 기본값으로 채워 준다.
 import { useCallback, useEffect, useState } from 'react';
 import { subscribeProfile } from '../data/repository.js';
+import { reportIfAuthLost } from './authLost.js';
 import { useAuth } from '../app/AuthProvider.jsx';
 import { DEFAULT_SETTINGS } from '../data/defaults.js';
 
@@ -37,7 +38,10 @@ export function useProfile() {
     try {
       return subscribeProfile(
         (raw) => setState({ profile: withDefaults(raw), loading: false, error: null }),
-        (error) => setState((s) => ({ ...s, loading: false, error })),
+        (error) => {
+          reportIfAuthLost(error);
+          setState((s) => ({ ...s, loading: false, error }));
+        },
       );
     } catch (error) {
       setState((s) => ({ ...s, loading: false, error }));

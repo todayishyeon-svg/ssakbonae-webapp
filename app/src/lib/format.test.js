@@ -50,10 +50,10 @@ describe('format.js', () => {
 
 describe('firebaseErrors.toKoreanMessage', () => {
   it('정해진 문구로 바꾼다', () => {
-    expect(toKoreanMessage({ code: 'permission-denied' })).toBe('이 정보를 볼 권한이 없어요. 다시 로그인해 주세요.');
+    expect(toKoreanMessage({ code: 'permission-denied' })).toBe('권한이 없거나 저장할 수 없는 내용이에요. 빠진 칸(우편번호·주소·이름 등)이 없는지 확인해 주세요. 그래도 안 되면 로그아웃한 뒤 다시 로그인해 주세요.');
     expect(toKoreanMessage({ code: 'unauthenticated' })).toBe('로그인이 풀렸어요. 다시 로그인해 주세요.');
-    expect(toKoreanMessage({ code: 'unavailable' })).toBe('인터넷 연결이 불안정해요. 연결되면 자동으로 저장돼요.');
-    expect(toKoreanMessage({ code: 'deadline-exceeded' })).toBe('인터넷 연결이 불안정해요. 연결되면 자동으로 저장돼요.');
+    expect(toKoreanMessage({ code: 'unavailable' })).toBe('인터넷 연결이 불안정해요. 와이파이나 데이터를 확인해 주세요. 연결되면 자동으로 이어서 해요.');
+    expect(toKoreanMessage({ code: 'deadline-exceeded' })).toBe('인터넷 연결이 불안정해요. 와이파이나 데이터를 확인해 주세요. 연결되면 자동으로 이어서 해요.');
     expect(toKoreanMessage({ code: 'resource-exhausted' })).toBe('오늘 사용량이 너무 많아요. 잠시 후 다시 시도해 주세요.');
     expect(toKoreanMessage({ code: 'not-found' })).toBe('찾는 정보가 없어요. 이미 삭제됐을 수 있어요.');
     expect(toKoreanMessage({ code: 'failed-precondition' })).toBe('자료를 준비하고 있어요. 잠시 후 다시 시도해 주세요.');
@@ -76,5 +76,24 @@ describe('josa', () => {
     expect(josa('CJ대한통운', '을/를')).toBe('CJ대한통운을');
     expect(josa('정회원', '으로/로')).toBe('정회원으로');
     expect(josa('VIP', '을/를')).toBe('VIP을(를)');
+  });
+});
+
+describe('authLost: 로그인이 풀린 오류만 골라 알린다', async () => {
+  const { isAuthLost, reportIfAuthLost, AUTH_LOST_EVENT } = await import('./authLost.js');
+  it('로그인 관련 코드만 true', () => {
+    for (const code of ['unauthenticated', 'auth/user-token-expired', 'auth/invalid-user-token', 'auth/user-disabled']) expect(isAuthLost({ code })).toBe(true);
+    for (const code of ['permission-denied', 'unavailable', 'resource-exhausted', undefined]) expect(isAuthLost({ code })).toBe(false);
+    expect(isAuthLost(null)).toBe(false);
+  });
+  it('해당할 때만 이벤트를 보낸다', () => {
+    const seen = [];
+    globalThis.window = globalThis.window || new EventTarget();
+    const on = (e) => seen.push(e.detail.code);
+    window.addEventListener(AUTH_LOST_EVENT, on);
+    reportIfAuthLost({ code: 'permission-denied' });
+    reportIfAuthLost({ code: 'unauthenticated' });
+    window.removeEventListener(AUTH_LOST_EVENT, on);
+    expect(seen).toEqual(['unauthenticated']);
   });
 });

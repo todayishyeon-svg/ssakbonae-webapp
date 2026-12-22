@@ -2,7 +2,9 @@
 //  - onAuthStateChanged로 user·loading을 관리하고 useAuth()로 내준다.
 //  - browserLocalPersistence: 브라우저를 닫았다 열어도 로그인이 유지된다.
 //  - 로그인하면 ensureUserSetup()으로 첫 로그인 기본값을 만든다 (setup 상태).
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+//  - 이 탭에서 [로그아웃]을 누르지 않았는데 로그인이 풀리면(다른 탭에서 로그아웃, 토큰 만료·취소) sessionExpired를 켠다.
+//    ProtectedRoute가 /login으로 보내고, 로그인 화면이 "로그인이 풀렸어요"를 보여 준다.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   browserLocalPersistence,
   getRedirectResult,
@@ -15,6 +17,7 @@ import {
 import { auth, googleProvider } from '../firebase.js';
 import { ensureUserSetup } from '../data/userSetup.js';
 import { isSilentAuthError } from '../lib/firebaseErrors.js';
+import { AUTH_LOST_EVENT } from '../lib/authLost.js';
 
 // 설정값이 없으면 auth가 null이다 (App이 안내 화면을 보여 주므로 여기까지 오지 않는다)
 // 클릭 뒤 바로 팝업을 열어야 팝업 차단에 덜 걸리므로, 끝났는지 표시해 두고 끝났으면 기다리지 않는다
@@ -37,6 +40,10 @@ export function AuthProvider({ children }) {
   const [attempt, setAttempt] = useState(0);
   // 내 정보에서 직접 로그아웃했으면 다음 로그인 뒤 /me로 돌아가지 않게 한다
   const [signedOutByUser, setSignedOutByUser] = useState(false);
+  // 직접 로그아웃하지 않았는데 로그인이 풀렸다 → 로그인 화면에 안내
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const hadUser = useRef(false); // 이 탭에서 한 번이라도 로그인한 채였는지
+  const localSignOut = useRef(false); // 이 탭에서 [로그아웃]을 눌렀는지 (콜백 안에서 최신 값을 보려고 ref)
 
   useEffect(() => {
     // redirect 로그인에서 돌아왔을 때 실패했으면 로그인 화면이 알려 준다
@@ -44,10 +51,37 @@ export function AuthProvider({ children }) {
       if (!isSilentAuthError(e)) setAuthError(e);
     });
     return onAuthStateChanged(auth, (u) => {
+      if (u) {
+        hadUser.current = true;
+        localSignOut.current = false;
+        setSignedOutByUser(false);
+        setSessionExpired(false);
+      } else if (hadUser.current && !localSignOut.current) {
+        // 다른 탭에서 로그아웃했거나, 토큰을 새로 받지 못해 Firebase가 로그아웃시켰다
+        setSessionExpired(true);
+      }
+      if (!u) hadUser.current = false;
       setFbUser(u);
-      if (u) setSignedOutByUser(false);
       setLoading(false);
     });
+  }, []);
+
+  // 화면에서 '로그인이 풀렸다'는 오류(unauthenticated 등)를 받으면 토큰을 새로 받아 본다. 안 되면 로그아웃 처리
+  useEffect(() => {
+    const onLost = () => {
+      if (localSignOut.current || !hadUser.current) return;
+      const u = auth.currentUser;
+      if (!u) {
+        setSessionExpired(true);
+        return;
+      }
+      u.getIdToken(true).catch(() => {
+        setSessionExpired(true);
+        firebaseSignOut(auth).catch(() => {});
+      });
+    };
+    window.addEventListener(AUTH_LOST_EVENT, onLost);
+    return () => window.removeEventListener(AUTH_LOST_EVENT, onLost);
   }, []);
 
   const uid = fbUser?.uid;
@@ -82,10 +116,13 @@ export function AuthProvider({ children }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    localSignOut.current = true;
     setSignedOutByUser(true);
+    setSessionExpired(false);
     try {
       await firebaseSignOut(auth);
     } catch (e) {
+      localSignOut.current = false;
       setSignedOutByUser(false);
       throw e;
     }
@@ -93,6 +130,7 @@ export function AuthProvider({ children }) {
   const retrySetup = useCallback(() => setAttempt((n) => n + 1), []);
   const clearAuthError = useCallback(() => setAuthError(null), []);
   const clearSignedOut = useCallback(() => setSignedOutByUser(false), []);
+  const clearSessionExpired = useCallback(() => setSessionExpired(false), []);
 
   const user = useMemo(
     () => (fbUser ? { uid: fbUser.uid, name: fbUser.displayName || '', email: fbUser.email || '', photoURL: fbUser.photoURL || '' } : null),
@@ -100,8 +138,8 @@ export function AuthProvider({ children }) {
   );
 
   const value = useMemo(
-    () => ({ user, loading, signIn, signOut, signedOutByUser, clearSignedOut, authError, clearAuthError, setup, retrySetup }),
-    [user, loading, signIn, signOut, signedOutByUser, clearSignedOut, authError, clearAuthError, setup, retrySetup],
+    () => ({ user, loading, signIn, signOut, signedOutByUser, clearSignedOut, sessionExpired, clearSessionExpired, authError, clearAuthError, setup, retrySetup }),
+    [user, loading, signIn, signOut, signedOutByUser, clearSignedOut, sessionExpired, clearSessionExpired, authError, clearAuthError, setup, retrySetup],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

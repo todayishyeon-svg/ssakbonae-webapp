@@ -1,5 +1,5 @@
 // S13 설정 (/settings): 농가 정보, 글씨 크기, 하위 화면(회원등급·택배사·문자 템플릿)으로 가는 메뉴
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -9,6 +9,9 @@ import { updateProfile } from '../../data/repository.js';
 import { useFirestoreAction } from '../../lib/useFirestoreAction.js';
 import { FONT_SCALES, applyFontScale, useProfile } from '../../lib/useProfile.js';
 import { formatPhone, josa, onlyDigits } from '../../lib/format.js';
+
+// 개발 모드(npm run dev)에서만: 배포 빌드에서는 import.meta.env.DEV가 false라 이 파일을 아예 넣지 않는다
+const ErrorTester = import.meta.env.DEV ? lazy(() => import('./ErrorTester.jsx')) : null;
 
 const MENU = [
   { to: '/settings/grades', icon: 'users', label: '회원등급 관리', sub: '일반회원·정회원 같은 고객 등급' },
@@ -43,6 +46,11 @@ export default function Settings() {
           <SettingsLink key={m.to} {...m} />
         ))}
       </nav>
+      {ErrorTester && (
+        <Suspense fallback={null}>
+          <ErrorTester />
+        </Suspense>
+      )}
     </Page>
   );
 }

@@ -75,7 +75,7 @@ describe('카페24 파서 (PRD 7-5)', () => {
   });
 
   it('칸 연결: 못 찾은 칸만 비워 두고, 저장한 연결이 있으면 다음엔 모두 정해진다', () => {
-    const headers = ['주문 번호', '받는분', '결제수단', '주문자명', '주문자 휴대전화', '수령인 휴대전화', '수령인 주소(전체)', '상품명', '수량'];
+    const headers = ['주문 번호', '받는분', '결제수단', '주문자명', '주문자 휴대전화', '수령인 휴대전화', '수령인 우편번호', '수령인 주소(전체)', '상품명', '수량'];
     const first = autoMap(headers);
     expect(first['주문 번호']).toBe('cafe24OrderNo'); // 띄어쓰기는 무시
     expect(first['받는분']).toBe('');
@@ -112,5 +112,7 @@ describe('카페24 파서 (PRD 7-5)', () => {
   it('가져올 수 없는 주문을 알려 준다', () => {
     expect(orderProblem(byNo('20261219-0000101'))).toBe('');
     expect(orderProblem({ ...byNo('20261219-0000101'), buyerPhone: '123' })).toBe('주문자 연락처가 이상해요');
+    expect(orderProblem({ ...byNo('20261219-0000101'), receiverZip: '' })).toContain('우편번호');
+    expect(orderProblem({ ...byNo('20261219-0000101'), receiverZip: '1234' })).toContain('우편번호');
   });
 });

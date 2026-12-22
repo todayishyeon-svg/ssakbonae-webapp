@@ -34,7 +34,8 @@ export const FIELD_LABELS = {
   unitPrice: '판매가', shippingFee: '배송비', amount: '총 결제금액', deliveryMemo: '배송메모',
 };
 /** 없으면 가져올 수 없는 칸 */
-export const REQUIRED_FIELDS = ['cafe24OrderNo', 'buyerName', 'buyerPhone', 'receiverName', 'receiverPhone', 'receiverAddress', 'productName', 'qty'];
+// 우편번호는 보안 규칙이 숫자 5자리를 요구하므로 꼭 연결한다
+export const REQUIRED_FIELDS = ['cafe24OrderNo', 'buyerName', 'buyerPhone', 'receiverName', 'receiverPhone', 'receiverZip', 'receiverAddress', 'productName', 'qty'];
 /** "가져오지 않기"로 고른 열 */
 export const IGNORE = '__ignore__';
 
@@ -181,6 +182,7 @@ export function orderProblem(o) {
   if (!o.buyerName) return '주문자 이름이 비었어요';
   if (!/^0\d{8,10}$/.test(digits(o.buyerPhone))) return '주문자 연락처가 이상해요';
   if (!/^0\d{8,10}$/.test(digits(o.receiverPhone))) return '받는사람 연락처가 이상해요';
+  if (!/^\d{5}$/.test(o.receiverZip || '')) return '받는사람 우편번호가 없거나 이상해요. 숫자 5자리여야 해요';
   if (!o.receiverAddress) return '받는사람 주소가 비었어요';
   if (o.items.some((it) => !it.name)) return '상품명이 빈 줄이 있어요';
   return '';

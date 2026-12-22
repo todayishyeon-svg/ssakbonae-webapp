@@ -140,7 +140,7 @@ describe.skipIf(!hasEmulator)('repository.js (에뮬레이터)', () => {
   });
 
   it('count: 이 택배사로 보낸 주문 수', async () => {
-    const order = (courierId) => ({ shipStatus: 'sent', totalAmount: 1000, courierId });
+    const order = (courierId) => ({ shipStatus: 'sent', totalAmount: 1000, courierId, receiverZip: '06236', receiverAddress: '서울 중구 세종대로 110', receiverAddressDetail: '1층' });
     await repo.batchWrite([order('cr-cj'), order('cr-cj'), order('cr-hanjin')].map((data) => ({ type: 'set', col: 'orders', data })));
     expect(await repo.count({ col: 'orders', where: [['courierId', '==', 'cr-cj']] })).toBe(2);
     expect(await repo.count({ col: 'orders', where: [['courierId', '==', 'cr-logen']] })).toBe(0);
@@ -219,7 +219,7 @@ describe.skipIf(!hasEmulator)('repository.js (에뮬레이터)', () => {
     const store = await import('../src/data/orderStore.js');
     const { toCustomerDoc } = await import('../src/lib/customers.js');
     const newCustomer = toCustomerDoc({ name: '박새봄', phone: '010-5555-6666', registeredAt: '2026-12-22' }, { isNew: true });
-    const doc = { customerId: '', buyerName: '박새봄', buyerPhone: '010-5555-6666', receiverName: '박새봄', receiverPhone: '010-5555-6666', receiverZip: '1', receiverAddress: '주소', receiverAddressDetail: '없음', deliveryMemo: '', items: [], shippingFee: 0, totalAmount: 30000, orderDate: '2026-12-22', payerName: '박새봄', paid: true, searchText: '' };
+    const doc = { customerId: '', buyerName: '박새봄', buyerPhone: '010-5555-6666', receiverName: '박새봄', receiverPhone: '010-5555-6666', receiverZip: '06236', receiverAddress: '서울 중구 세종대로 110', receiverAddressDetail: '없음', deliveryMemo: '', items: [], shippingFee: 0, totalAmount: 30000, orderDate: '2026-12-22', payerName: '박새봄', paid: true, searchText: '' };
     const { id, customerId } = await store.saveOrder({ doc, newCustomer, orders: [], customers: [] });
     expect(await repo.get('customers', customerId)).toMatchObject({ name: '박새봄', totalAmount: 30000, orderCount: 1, lastOrderDate: '2026-12-22' });
     expect(await repo.get('orders', id)).toMatchObject({ customerId, paid: true, paidAt: expect.any(String) });
@@ -238,7 +238,7 @@ describe.skipIf(!hasEmulator)('repository.js (에뮬레이터)', () => {
     const ids = [];
     for (let n = 0; n < 10; n++) {
       const orders = await repo.listOnce('orders');
-      const receiver = { receiverName: `받는이${n}`, receiverPhone: `0107000000${n}`, receiverZip: '1', receiverAddress: '주소', receiverAddressDetail: '없음', deliveryMemo: '' };
+      const receiver = { receiverName: `받는이${n}`, receiverPhone: `0107000000${n}`, receiverZip: '06236', receiverAddress: '서울 중구 세종대로 110', receiverAddressDetail: '없음', deliveryMemo: '' };
       const r = await clone.saveOneClone({ draft, receiver, paid: false, payerName: draft.payerName, receiverCustomer: n === 0 ? toCustomerDoc({ name: '받는이0', phone: '01070000000', registeredAt: '2026-12-22' }, { isNew: true }) : null, orders, customers: [{ id: cid }] });
       ids.push(r.id);
       if (n === 0) expect(await repo.get('customers', r.alsoCustomerId)).toMatchObject({ name: '받는이0', totalAmount: 0, orderCount: 0 });

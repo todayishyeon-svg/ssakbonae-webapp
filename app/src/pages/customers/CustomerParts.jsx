@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
 import { CallSmsButtons, EmptyState, Spinner } from '../../components/ui.jsx';
 import ErrorBanner from '../../components/ErrorBanner.jsx';
+import { toKoreanMessage } from '../../lib/firebaseErrors.js';
 import { useFeedback } from '../../components/Feedback.jsx';
 import SmsButton from '../../components/SmsButton.jsx';
 import { count, remove, updateProfile } from '../../data/repository.js';
@@ -119,14 +120,22 @@ export function CustomerDetail({ c, grades, profile, onDeleted }) {
     if (checking) return;
     setChecking(true);
     // 주문 이력: 고객 문서의 누적 횟수와 서버의 주문 수 중 큰 값 (서버를 못 보면 누적 횟수만)
-    const counted = await count({ col: 'orders', where: [['customerId', '==', c.id]] }).catch(() => 0);
+    // 세지 못하면(인터넷 끊김 등) 조용히 0으로 두지 않고 확인 창에 알린다
+    let counted = 0;
+    let countError = null;
+    try {
+      counted = await count({ col: 'orders', where: [['customerId', '==', c.id]] });
+    } catch (e) {
+      countError = e;
+    }
     setChecking(false);
     const n = Math.max(c.orderCount || 0, counted);
+    const countNote = countError ? ` (주문 수를 서버에서 확인하지 못해 저장된 기록으로 알려 드려요. ${toKoreanMessage(countError)})` : '';
     const yes = await confirm({
       title: `${josa(`${c.name}님`, '을/를')} 고객 목록에서 지울까요?`,
       body: n
-        ? `이 고객의 주문이 ${n.toLocaleString('ko-KR')}건 있어요. 주문은 그대로 남지만 주문에서 이 고객 정보를 볼 수 없게 돼요. 지우면 되돌릴 수 없어요.`
-        : '지운 고객은 되살릴 수 없어요.',
+        ? `이 고객의 주문이 ${n.toLocaleString('ko-KR')}건 있어요. 주문은 그대로 남지만 주문에서 이 고객 정보를 볼 수 없게 돼요. 지우면 되돌릴 수 없어요.${countNote}`
+        : `지운 고객은 되살릴 수 없어요.${countNote}`,
       ok: '삭제',
       danger: true,
     });

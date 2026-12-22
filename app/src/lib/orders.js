@@ -86,7 +86,9 @@ export function validateOrderForm(f) {
     if (!digits(f.receiverPhone)) e.receiverPhone = '받는 분 연락처를 넣어 주세요';
     else if (!phoneOk(f.receiverPhone)) e.receiverPhone = PHONE;
   }
-  if (!f[`${p}Zip`] || !f[`${p}Address`]) e[`${p}Address`] = f.sameAsBuyer ? `주문자 주소가 없어요. ${ADDR_ERR}` : ADDR_ERR;
+  if (!f[`${p}Zip`] || !f[`${p}Address`]?.trim()) e[`${p}Address`] = f.sameAsBuyer ? `주문자 주소가 없어요. ${ADDR_ERR}` : ADDR_ERR;
+  // 보안 규칙과 같은 검사: 우편번호는 숫자 5자리 (예전 주소·잘못 들어온 값)
+  else if (!/^\d{5}$/.test(String(f[`${p}Zip`]))) e[`${p}Address`] = `우편번호가 이상해요. ${ADDR_ERR}`;
   if (!(f[`${p}AddressDetail`] || '').trim()) e[`${p}AddressDetail`] = DETAIL_ERR;
   if (!f.items.length) e.items = '[상품 추가]를 눌러 상품을 하나 이상 담아 주세요';
   const payer = (f.payerName || '').trim();

@@ -7,6 +7,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useToast } from '../components/Toast.jsx';
 import { toKoreanMessage } from './firebaseErrors.js';
+import { reportIfAuthLost } from './authLost.js';
 
 const QUEUED = '인터넷이 끊겨서 이 기기에 먼저 저장했어요. 연결되면 자동으로 올라가요.';
 
@@ -28,6 +29,7 @@ export function useFirestoreAction() {
         return { ok: true, result };
       } catch (error) {
         toast.error(toKoreanMessage(error));
+        reportIfAuthLost(error);
         return { ok: false, error };
       } finally {
         running.current = false;

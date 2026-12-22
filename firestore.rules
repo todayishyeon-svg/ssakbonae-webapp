@@ -2,7 +2,8 @@ rules_version = '2';
 
 // 싹보내 Firestore 보안 규칙 (PRD 7-1, 7-2)
 // - 로그인한 본인만 users/{uid}와 그 아래 5개 컬렉션을 읽고 쓴다.
-// - 고객은 이름·연락처(숫자만), 주문은 발송 상태·총액(원 단위 정수)을 한 번 더 검사한다.
+// - 고객은 이름·연락처(숫자만), 주문은 받는 분 우편번호·주소·상세주소, 발송 상태, 총액(원 단위 정수)을 한 번 더 검사한다.
+// - 고칠 때(update)도 고친 뒤의 문서 전체(request.resource.data)를 검사한다.
 // - 여기에 적지 않은 경로(다른 사람의 데이터, 다른 컬렉션, 더 깊은 경로)는 모두 거부된다.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -10,15 +11,21 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    // 빈칸만 있는 글자도 비어 있는 것으로 본다
+    function filled(d, key) {
+      return key in d && d[key] is string && d[key].trim().size() > 0;
+    }
+
     function validCustomer(d) {
-      return 'name' in d && 'phoneDigits' in d
-        && d.name is string && d.name.size() > 0
+      return filled(d, 'name') && 'phoneDigits' in d
         && d.phoneDigits is string && d.phoneDigits.matches('^0[0-9]{8,10}$');
     }
 
     function validOrder(d) {
-      return 'shipStatus' in d && 'totalAmount' in d
-        && d.shipStatus in ['unsent', 'sent']
+      return 'shipStatus' in d && 'totalAmount' in d && 'receiverZip' in d
+        && d.receiverZip is string && d.receiverZip.matches('^[0-9]{5}$')
+        && filled(d, 'receiverAddress') && filled(d, 'receiverAddressDetail')
+        && d.shipStatus is string && d.shipStatus in ['unsent', 'sent']
         && d.totalAmount is int && d.totalAmount >= 0;
     }
 

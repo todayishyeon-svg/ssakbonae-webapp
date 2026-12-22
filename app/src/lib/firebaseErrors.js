@@ -1,11 +1,12 @@
 // Firebase(로그인·Firestore) 오류를 사용자에게 보여 줄 한국어 문구로 바꾼다.
 // 문구에는 "무슨 일인지 + 어떻게 하면 되는지"를 함께 쓴다 (PRD 4-1).
 
-const OFFLINE = '인터넷 연결이 불안정해요. 연결되면 자동으로 저장돼요.';
+const OFFLINE = '인터넷 연결이 불안정해요. 와이파이나 데이터를 확인해 주세요. 연결되면 자동으로 이어서 해요.';
 
 const MESSAGES = {
   /* ---- Firestore ---- */
-  'permission-denied': '이 정보를 볼 권한이 없어요. 다시 로그인해 주세요.',
+  // 보안 규칙이 거절: 남의 데이터이거나(로그인 문제), 저장하려는 내용이 규칙 검사(우편번호 5자리 등)에 맞지 않을 때
+  'permission-denied': '권한이 없거나 저장할 수 없는 내용이에요. 빠진 칸(우편번호·주소·이름 등)이 없는지 확인해 주세요. 그래도 안 되면 로그아웃한 뒤 다시 로그인해 주세요.',
   unauthenticated: '로그인이 풀렸어요. 다시 로그인해 주세요.',
   unavailable: OFFLINE,
   'deadline-exceeded': OFFLINE,

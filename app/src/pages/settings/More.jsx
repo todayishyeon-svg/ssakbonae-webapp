@@ -4,6 +4,7 @@ import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../app/AuthProvider.jsx';
 import { useData } from '../../data/DataContext.jsx';
+import ErrorBanner from '../../components/ErrorBanner.jsx';
 
 const MENU = [
   { to: '/orders/import-cafe24', icon: 'upload', label: '카페24 주문 가져오기' },
@@ -16,10 +17,11 @@ const MENU = [
 export default function More() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { settings } = useData();
+  const { settings, error, retry } = useData();
   const name = user?.name || '';
   return (
     <Page title="더보기">
+      <ErrorBanner error={error} onRetry={retry} />
       <button type="button" className="card" onClick={() => navigate('/me')} style={{ display: 'flex', alignItems: 'center', gap: '0.875rem', padding: '1rem', textAlign: 'left', width: '100%' }}>
         <span className="avatar" style={{ width: '3.5rem', height: '3.5rem', fontSize: 24 }}>{name.slice(0, 1) || '나'}</span>
         <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
