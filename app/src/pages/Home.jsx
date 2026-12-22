@@ -1,37 +1,41 @@
-// S02 오늘 현황 (/)
+// S02 오늘 현황 (/) — PRD 3-8 DSH-01~07, 7-8
+// 이전 기간 첫날 ~ 이번 기간 끝날의 orderDate 범위를 한 번 구독해서, 이번 기간과 이전 기간을 브라우저에서 나눠 계산한다.
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Page from '../components/Page.jsx';
 import Icon from '../components/Icon.jsx';
-import { EmptyState } from '../components/ui.jsx';
+import ErrorBanner from '../components/ErrorBanner.jsx';
+import { EmptyState, Spinner } from '../components/ui.jsx';
 import { useData, gradeClass } from '../data/DataContext.jsx';
 import { useBreakpoint } from '../lib/useBreakpoint.js';
-import { dateRange, kDate, shortDate, todayStr, won } from '../lib/format.js';
-import { ordersInPeriod, summarize, topCustomers } from '../lib/stats.js';
+import { useCollection } from '../lib/useCollection.js';
+import { orderRangeQuery } from '../features/orders/useOrderList.js';
+import { shortDate, todayKST, won } from '../lib/format.js';
+import { dashboard, deltaText, periodInfo, periodText, PERIODS, prevRange, periodRange } from '../lib/stats.js';
 import { isShipped, orderSummary, sortOrders } from '../lib/orders.js';
-
-const PERIODS = [
-  { id: 'today', label: '오늘' },
-  { id: 'week', label: '이번 주' },
-  { id: 'month', label: '이번 달' },
-];
 
 export default function Home() {
   const bp = useBreakpoint();
   const navigate = useNavigate();
-  const { orders, customers, grades, stats } = useData();
+  const { orders: allOrders, customers, grades, loading: allLoading } = useData();
   const [period, setPeriod] = useState('today');
 
-  const inPeriod = useMemo(() => ordersInPeriod(orders, period), [orders, period]);
-  const s = useMemo(() => summarize(inPeriod), [inPeriod]);
-  const top = useMemo(() => topCustomers(customers, stats), [customers, stats]);
+  const today = todayKST();
+  const [, to] = periodRange(period, today);
+  const [prevFrom] = prevRange(period, today);
+  const range = useCollection(orderRangeQuery(prevFrom, to));
+  const d = useMemo(() => dashboard(range.data, period, today), [range.data, period, today]);
+  const s = d.cur;
+  const inPeriod = useMemo(() => range.data.filter((o) => o.orderDate >= d.range[0] && o.orderDate <= d.range[1]), [range.data, d.range]);
+  const top = s.topCustomers;
   const todo = useMemo(() => sortOrders(inPeriod.filter((o) => !isShipped(o) || !o.paid)).slice(0, 6), [inPeriod]);
+  const customerOf = (id) => (id ? customers.find((c) => c.id === id) : null);
 
-  const [from, to] = dateRange(period);
-  const rangeText = from === to ? kDate(from) : `${kDate(from)} ~ ${kDate(to)}`;
-  const periodLabel = PERIODS.find((p) => p.id === period).label;
+  const rangeText = periodText(period, today);
+  const periodLabel = periodInfo(period).label;
   const goOrders = (tab) => navigate(`/orders?period=${period}${tab ? `&tab=${tab}` : ''}`);
-  const hasData = orders.length > 0;
+  const hasData = s.count > 0;
+  const delta = (k, unit) => deltaText(d.delta[k], unit, period);
 
   const periodPicker = (
     <div>
@@ -63,7 +67,7 @@ export default function Home() {
       <div className="slip-body">
         <p className="slip-k">
           <span>{periodLabel} 들어온 주문 기준</span>
-          <span className="num">{shortDate(todayStr())}</span>
+          <span className="num">{shortDate(today)}</span>
         </p>
         {s.unsent > 0 && (
           <p className="slip-big">
@@ -95,12 +99,17 @@ export default function Home() {
             </button>
           </div>
         )}
+        {s.unpaidCnt > 0 && (
+          <button type="button" className="btn btn-sub" onClick={() => goOrders('unpaid')}>
+            미입금 주문 보기
+          </button>
+        )}
       </div>
     </section>
   );
 
   const Stat = ({ k, unit, v, money, m, cls = '', tab }) => (
-    <button type="button" className={`stat ${cls}`} onClick={() => goOrders(tab)}>
+    <button type="button" className={`stat ${cls}`} onClick={() => goOrders(tab)} aria-label={`${k} ${money ? `${won(v)}원` : `${v}건`}${m ? `, ${m}` : ''}. 주문 목록 보기`}>
       <span className="k">
         {k}
         {unit && bp === 'mobile' && <span className="u">(원)</span>}
@@ -123,17 +132,17 @@ export default function Home() {
         gridTemplateColumns: bp === 'desktop' ? '1fr 1.6fr 1fr 1fr 1.6fr 1.6fr' : bp === 'tablet' ? 'repeat(3, minmax(0, 1fr))' : '1fr 1fr',
       }}
     >
-      <Stat k="주문 건수" v={s.count} />
-      <Stat k="총 판매금액" unit v={s.sales} money />
-      <Stat k="미발송" v={s.unsent} cls={s.unsent > 0 ? 'warn' : ''} m={s.unsent > 0 ? '보내야 해요' : '다 보냈어요'} tab="unsent" />
-      <Stat k="발송완료" v={s.sent} tab="sent" />
-      <Stat k="미입금" unit v={s.unpaidAmt} money cls={s.unpaidCnt > 0 ? 'alert' : ''} m={`${s.unpaidCnt}건`} tab="unpaid" />
-      <Stat k="입금" unit v={s.paidAmt} money m={`${s.paidCnt}건`} tab="paid" />
+      <Stat k="주문 건수" v={s.count} m={delta('count', '건')} />
+      <Stat k="총 판매금액" unit v={s.sales} money m={delta('sales', '원')} />
+      <Stat k="미발송" v={s.unsent} cls={s.unsent > 0 ? 'warn' : ''} m={s.unsent > 0 ? `보내야 할 주문 ${s.unsent}건` : '다 보냈어요'} tab="unsent" />
+      <Stat k="발송완료" v={s.sent} m={delta('sent', '건')} tab="sent" />
+      <Stat k="미입금" unit v={s.unpaidAmt} money cls={s.unpaidCnt > 0 ? 'alert' : ''} m={s.unpaidCnt > 0 ? `받아야 할 돈 ${s.unpaidCnt}건` : '다 받았어요'} tab="unpaid" />
+      <Stat k="입금" unit v={s.paidAmt} money m={`${s.paidCnt}건 · ${delta('paidAmt', '원')}`} tab="paid" />
     </section>
   );
 
   const topEmpty = (
-    <EmptyState sub="주문이 쌓이면 많이 사 주신 분을 순서대로 보여 드려요.">
+    <EmptyState title={`${periodLabel} 들어온 주문이 없어요`} sub="주문이 쌓이면 많이 사 주신 분을 순서대로 보여 드려요.">
       <button type="button" className="btn btn-primary btn-block" onClick={() => navigate('/orders/new')}>
         <Icon name="plus" size={22} />
         주문 등록
@@ -144,7 +153,7 @@ export default function Home() {
   const topHead = (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
       <h2 className="t-sec">우수고객 TOP 10</h2>
-      <span className="sub small">누적 구매액 순</span>
+      <span className="sub small">{periodLabel} 구매금액 순</span>
     </div>
   );
 
@@ -155,32 +164,58 @@ export default function Home() {
         topEmpty
       ) : (
         <ol className="card list-card">
-          {top.map(({ customer: c, stat }, i) => (
-            <li key={c.id}>
-              <button type="button" className="row-link" onClick={() => navigate(`/customers/${c.id}`)}>
-                <span className={`rk ${i < 3 ? 'top' : ''}`}>{i + 1}</span>
-                <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <span style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', fontSize: '1.125rem', fontWeight: 800 }}>
-                    {c.name}
-                    <span className={`gb ${gradeClass(grades, c.gradeId)}`}>{grades.find((g) => g.id === c.gradeId)?.name || '등급 없음'}</span>
+          {top.map((t, i) => {
+            const c = customerOf(t.customerId);
+            return (
+              <li key={t.key}>
+                <button type="button" className="row-link" disabled={!c} onClick={() => c && navigate(`/customers/${c.id}`)}>
+                  <span className={`rk ${i < 3 ? 'top' : ''}`}>{i + 1}</span>
+                  <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <span style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', fontSize: '1.125rem', fontWeight: 800, flexWrap: 'wrap' }}>
+                      {c?.name || t.name}
+                      {c ? <span className={`gb ${gradeClass(grades, c.gradeId)}`}>{grades.find((g) => g.id === c.gradeId)?.name || '등급 없음'}</span> : <span className="gb">고객 등록 전</span>}
+                    </span>
+                    <span className="sub small num">{t.count}건 구매</span>
                   </span>
-                  <span className="sub small num">{stat.count}건 구매</span>
-                </span>
-                <span className="num" style={{ fontSize: '1.1875rem', fontWeight: 800 }}>
-                  {won(stat.amount)}원
-                </span>
-              </button>
-            </li>
-          ))}
+                  <span className="num" style={{ fontSize: '1.1875rem', fontWeight: 800 }}>
+                    {won(t.amount)}원
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ol>
       )}
     </section>
+  );
+
+  // 주문이 아예 없으면 안내만 (DSH 빈 화면)
+  if (!allLoading && allOrders.length === 0) {
+    return (
+      <Page title={bp === 'mobile' ? undefined : '오늘 현황'} home>
+        <ErrorBanner error={range.error} onRetry={range.retry} />
+        <EmptyState title="아직 주문이 없어요" sub="주문을 등록하면 여기에서 오늘 할 일과 판매 현황을 한눈에 볼 수 있어요.">
+          <button type="button" className="btn btn-primary" onClick={() => navigate('/orders/new')}>
+            <Icon name="plus" size={22} />
+            주문 등록
+          </button>
+        </EmptyState>
+      </Page>
+    );
+  }
+  const noTodo = <p className="mob-note">{periodLabel} 들어온 주문이 없어요. 위에서 기간을 바꿔 볼 수 있어요.</p>;
+  const status = (
+    <>
+      <ErrorBanner error={range.error} onRetry={range.retry} />
+      {range.loading && range.data.length === 0 && <Spinner />}
+    </>
   );
 
   if (bp === 'desktop') {
     return (
       <Page title="오늘 현황" home>
         {periodPicker}
+        {status}
         {statGrid}
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 1fr)', gap: '1.5rem', alignItems: 'start' }}>
           <section className="stack-sm" aria-label="우수고객 TOP 10">
@@ -200,19 +235,26 @@ export default function Home() {
                     </tr>
                   </thead>
                   <tbody>
-                    {top.map(({ customer: c, stat }, i) => (
-                      <tr key={c.id} onClick={() => navigate(`/customers/${c.id}`)}>
-                        <td><span className={`rk ${i < 3 ? 'top' : ''}`}>{i + 1}</span></td>
-                        <td>
-                          <button type="button" className="link plain" style={{ fontSize: '1.125rem', color: 'var(--color-text)', minHeight: 44 }}>
-                            {c.name}
-                          </button>
-                        </td>
-                        <td><span className={`gb ${gradeClass(grades, c.gradeId)}`}>{grades.find((g) => g.id === c.gradeId)?.name || '-'}</span></td>
-                        <td className="r num">{stat.count}건</td>
-                        <td className="r num" style={{ fontWeight: 800 }}>{won(stat.amount)}원</td>
-                      </tr>
-                    ))}
+                    {top.map((t, i) => {
+                      const c = customerOf(t.customerId);
+                      return (
+                        <tr key={t.key} onClick={() => c && navigate(`/customers/${c.id}`)}>
+                          <td><span className={`rk ${i < 3 ? 'top' : ''}`}>{i + 1}</span></td>
+                          <td>
+                            {c ? (
+                              <button type="button" className="link plain" style={{ fontSize: '1.125rem', color: 'var(--color-text)' }}>
+                                {c.name}
+                              </button>
+                            ) : (
+                              <span style={{ fontSize: '1.125rem', fontWeight: 700 }}>{t.name}</span>
+                            )}
+                          </td>
+                          <td>{c ? <span className={`gb ${gradeClass(grades, c.gradeId)}`}>{grades.find((g) => g.id === c.gradeId)?.name || '-'}</span> : <span className="gb">고객 등록 전</span>}</td>
+                          <td className="r num">{t.count}건</td>
+                          <td className="r num" style={{ fontWeight: 800 }}>{won(t.amount)}원</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -241,7 +283,7 @@ export default function Home() {
                 ))}
               </ul>
             )}
-            {!hasData && topEmpty}
+            {!hasData && noTodo}
           </section>
         </div>
       </Page>
@@ -252,11 +294,12 @@ export default function Home() {
     return (
       <Page title="오늘 현황" home>
         {periodPicker}
+        {status}
         {statGrid}
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '1.25rem', alignItems: 'start' }}>
           <div className="stack-sm">
             <h2 className="t-sec">지금 할 일</h2>
-            {slip || topEmpty}
+            {slip || noTodo}
           </div>
           {topList}
         </div>
@@ -267,6 +310,7 @@ export default function Home() {
   return (
     <Page home>
       {periodPicker}
+      {status}
       {slip}
       {statGrid}
       {topList}
