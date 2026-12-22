@@ -12,8 +12,8 @@ import { useOrderActions } from '../../features/orders/orderActions.js';
 import { readSheetRows } from '../../lib/spreadsheet.js';
 import { matchTrackingRows } from '../../lib/trackingFile.js';
 import { digits, shortDate } from '../../lib/format.js';
-import { isShipped, orderSummary, sortOrders } from '../../lib/orders.js';
-import { fillTemplate } from '../../lib/sms.js';
+import { courierOptions, isShipped, orderSummary, sortOrders } from '../../lib/orders.js';
+import { canOpenSms, fillTemplate } from '../../lib/sms.js';
 import SmsButton from '../../components/SmsButton.jsx';
 import { isValidTrackingNo } from '../../lib/tracking.js';
 
@@ -30,7 +30,8 @@ export default function TrackingBatch() {
   const [entries, setEntries] = useState({}); // id → { courierId, no }
   const [done, setDone] = useState(null); // 저장한 주문들
 
-  const active = couriers.filter((c) => c.active).map((c) => ({ value: c.id, label: c.name }));
+  // 숨긴 택배사는 빼고, 기본 택배사를 맨 위에
+  const active = courierOptions(couriers).map((c) => ({ value: c.id, label: c.name }));
   const entry = (id) => entries[id] || { courierId: defaultCourier?.id || '', no: '' };
   const set = (id, patch) => setEntries((e) => ({ ...e, [id]: { ...entry(id), ...patch } }));
   const filled = unsent.filter((o) => isValidTrackingNo(entry(o.id).no) && entry(o.id).courierId);
@@ -46,6 +47,7 @@ export default function TrackingBatch() {
 
   const save = async () => {
     if (saving) return;
+    if (!active.length) return toast.error('쓸 수 있는 택배사가 없어요. 설정 > 택배사에서 택배사를 켜거나 추가해 주세요');
     if (!filled.length) {
       return toast.error(wrong.length ? `운송장번호 자릿수가 맞지 않아요(${wrong.length}건). 숫자 9~14자리로 넣어 주세요` : '운송장번호를 한 건 이상 넣어 주세요. 숫자 9~14자리예요');
     }
@@ -91,7 +93,7 @@ export default function TrackingBatch() {
       back="/orders"
       narrow
       footer={
-        unsent.length > 0 && !done ? (
+        unsent.length > 0 ? (
           <button type="button" className="btn btn-primary btn-lg btn-block" onClick={save} disabled={saving}>
             <Icon name="save" size={24} />
             저장하기 (<span className="num">{filled.length}</span>건)
@@ -108,7 +110,7 @@ export default function TrackingBatch() {
             </span>
           </p>
           <h2 className="t-sec">발송 안내 문자 보내기</h2>
-          <p className="hint">문자 앱이 열려요. 한 분씩 보내 주세요.</p>
+          <p className="hint">{canOpenSms() ? '[문자]를 누르면 문자 앱이 열려요. 한 분씩 보내 주세요.' : '[문자 복사]를 누르면 연락처와 문자 내용이 복사돼요. 휴대폰 문자나 카카오톡에 붙여넣어 한 분씩 보내 주세요.'}</p>
           <ul className="done-list">
             {done.map((o) => (
               <li className="done-row" key={o.id}>

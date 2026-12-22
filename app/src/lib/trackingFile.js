@@ -3,6 +3,7 @@
 // 택배사마다 열 이름이 달라서 후보 이름으로 찾는다. 양식이 다르면 아래 사전만 고친다.
 import { digits } from './format.js';
 import { isValidTrackingNo } from './tracking.js';
+import { normalizePhone } from './customerCsv.js';
 
 export const TRACKING_FILE_ALIASES = {
   trackingNo: ['운송장번호', '송장번호', '운송장', '등기번호', '운송장 번호'],
@@ -12,12 +13,21 @@ export const TRACKING_FILE_ALIASES = {
 
 const norm = (s) => String(s ?? '').replace(/\s+/g, '').toLowerCase();
 
+/** 사전에 없는 열 이름을 위한 두 번째 후보 (띄어쓰기를 지운 이름에 맞춘다): '수하인 전화번호', '받는분 휴대폰번호' 같은 것 */
+const WHO = '(받는분|받는사람|받으시는분|수하인|수취인|수령인)';
+const TRACKING_FILE_PATTERNS = {
+  trackingNo: /운송장|송장번호|등기번호/,
+  name: new RegExp(`^${WHO}(이름|명|성명)?$`),
+  phone: new RegExp(`^${WHO}.*(전화|연락처|휴대)`),
+};
+
 /** 제목 줄에서 열 위치 찾기 → { trackingNo, name, phone } (없으면 -1) */
 export function findTrackingColumns(header) {
   const h = header.map(norm);
   const find = (key) => {
     const names = TRACKING_FILE_ALIASES[key].map(norm);
-    return h.findIndex((x) => names.includes(x));
+    const exact = h.findIndex((x) => names.includes(x));
+    return exact >= 0 ? exact : h.findIndex((x) => TRACKING_FILE_PATTERNS[key].test(x));
   };
   return { trackingNo: find('trackingNo'), name: find('name'), phone: find('phone') };
 }
@@ -51,7 +61,7 @@ export function matchTrackingRows(rows, orders) {
     const miss = (reason) => unmatched.push({ line, name, phone, trackingNo: raw, reason });
     if (!trackingNo) return miss('운송장번호가 비었어요');
     if (!isValidTrackingNo(trackingNo)) return miss('운송장번호가 이상해요. 숫자 9~14자리예요');
-    const p = digits(phone);
+    const p = normalizePhone(phone).digits; // 엑셀이 지운 앞자리 0도 되살린다
     const same = orders.filter((o) => p && digits(o.receiverPhone) === p && norm(o.receiverName) === norm(name));
     if (!same.length) {
       const phoneOnly = orders.some((o) => p && digits(o.receiverPhone) === p);

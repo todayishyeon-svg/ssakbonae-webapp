@@ -51,11 +51,11 @@ export const BASIC_COLUMNS = [
 //   지금은 모두 기본 양식과 같다. 상세주소 열이 따로 있으면 'receiverAddress' 대신 위 두 열을 넣는다.
 export const INVOICE_FORMATS = [
   { id: 'basic', label: '기본', title: '기본 양식', desc: '어느 택배사든 열어 볼 수 있어요', courier: '', columns: BASIC_COLUMNS },
-  { id: 'cj', label: 'CJ대한통운', title: 'CJ대한통운', desc: 'CNPlus 대량 접수 양식', courier: 'CJ대한통운', columns: BASIC_COLUMNS }, // TODO: 실제 양식 확인
+  { id: 'cj', label: 'CJ대한통운', title: 'CJ대한통운', desc: 'CJ대한통운 대량 접수 양식', courier: 'CJ대한통운', columns: BASIC_COLUMNS }, // TODO: 실제 양식 확인
   { id: 'epost', label: '우체국', title: '우체국', desc: '인터넷우체국 소포 양식', courier: '우체국', columns: BASIC_COLUMNS }, // TODO: 실제 양식 확인
-  { id: 'hanjin', label: '한진', title: '한진', desc: '한진 원클릭 양식', courier: '한진', columns: BASIC_COLUMNS }, // TODO: 실제 양식 확인
+  { id: 'hanjin', label: '한진', title: '한진', desc: '한진 대량 접수 양식', courier: '한진', columns: BASIC_COLUMNS }, // TODO: 실제 양식 확인
   { id: 'lotte', label: '롯데', title: '롯데', desc: '롯데 대량 접수 양식', courier: '롯데', columns: BASIC_COLUMNS }, // TODO: 실제 양식 확인
-  { id: 'logen', label: '로젠', title: '로젠', desc: '로젠 iLOGEN 양식', courier: '로젠', columns: BASIC_COLUMNS }, // TODO: 실제 양식 확인
+  { id: 'logen', label: '로젠', title: '로젠', desc: '로젠 대량 접수 양식', courier: '로젠', columns: BASIC_COLUMNS }, // TODO: 실제 양식 확인
 ];
 
 export const formatById = (id) => INVOICE_FORMATS.find((f) => f.id === id) || INVOICE_FORMATS[0];
