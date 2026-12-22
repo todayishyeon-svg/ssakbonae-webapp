@@ -121,7 +121,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **보안 규칙(§7-2):** 본인만 읽고 쓴다. 고객은 이름과 `phoneDigits`(`^0[0-9]{8,10}$`)를, 주문은 `shipStatus`와 정수 `totalAmount`를 검사한다.
   - 색인: orders(orderDate 내림차순), (shipStatus, orderDate), (paid, orderDate), (cafe24OrderNo)
 - **로그인(§7-3):**
-  - 모바일·태블릿은 `signInWithRedirect`, PC는 `signInWithPopup`. `browserLocalPersistence`로 로그인을 유지한다.
+  - 모바일·태블릿은 `signInWithRedirect`, PC는 `signInWithPopup`. 로그인 유지는 getAuth() 기본값(indexedDB, LOCAL)을 쓴다. `setPersistence(browserLocalPersistence)`로 바꾸면 다른 탭 로그아웃이 전해지지 않아서 뺐다.
   - 카카오톡 같은 인앱 브라우저는 "크롬이나 사파리로 열어 주세요" 안내를 띄운다.
   - 첫 로그인 때 `users/{uid}` 문서, 기본 등급 2개(일반회원, 정회원), 기본 택배사 5곳을 만든다.
 - **오프라인(§7-9):** Firestore `persistentLocalCache`를 쓴다. 날짜는 `lib/format.js`의 `todayKST()`·`toKSTDate()`, 금액은 `formatWon()`, 연락처는 `formatPhone()`·`onlyDigits()`, 검색 문자열은 `makeSearchText(...)`를 쓴다. 입력 중인 주문 폼만 `sessionStorage`에 저장한다.

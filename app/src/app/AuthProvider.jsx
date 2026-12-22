@@ -1,15 +1,15 @@
 // 로그인 상태 (PRD 3-1 AUTH, 7-3)
 //  - onAuthStateChanged로 user·loading을 관리하고 useAuth()로 내준다.
-//  - browserLocalPersistence: 브라우저를 닫았다 열어도 로그인이 유지된다.
+//  - 로그인 유지: getAuth() 기본값(indexedDB → localStorage 순, 둘 다 LOCAL)이라 브라우저를 닫았다 열어도 유지된다.
+//    setPersistence(browserLocalPersistence)로 바꾸면 indexedDB에 남은 로그인 정보와 둘로 갈라져
+//    다른 탭에서 로그아웃해도 이 탭이 로그인된 채로 남았다(2026-12-22 확인). 그래서 기본값을 그대로 쓴다.
 //  - 로그인하면 ensureUserSetup()으로 첫 로그인 기본값을 만든다 (setup 상태).
 //  - 이 탭에서 [로그아웃]을 누르지 않았는데 로그인이 풀리면(다른 탭에서 로그아웃, 토큰 만료·취소) sessionExpired를 켠다.
 //    ProtectedRoute가 /login으로 보내고, 로그인 화면이 "로그인이 풀렸어요"를 보여 준다.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  browserLocalPersistence,
   getRedirectResult,
   onAuthStateChanged,
-  setPersistence,
   signInWithPopup,
   signInWithRedirect,
   signOut as firebaseSignOut,
@@ -19,16 +19,6 @@ import { ensureUserSetup } from '../data/userSetup.js';
 import { isSilentAuthError } from '../lib/firebaseErrors.js';
 import { AUTH_LOST_EVENT } from '../lib/authLost.js';
 
-// 설정값이 없으면 auth가 null이다 (App이 안내 화면을 보여 주므로 여기까지 오지 않는다)
-// 클릭 뒤 바로 팝업을 열어야 팝업 차단에 덜 걸리므로, 끝났는지 표시해 두고 끝났으면 기다리지 않는다
-let persistenceDone = !auth;
-const persistenceReady = auth
-  ? setPersistence(auth, browserLocalPersistence)
-      .catch(() => {})
-      .finally(() => {
-        persistenceDone = true;
-      })
-  : Promise.resolve();
 
 const Ctx = createContext(null);
 
@@ -107,7 +97,6 @@ export function AuthProvider({ children }) {
 
   /** mode: 'popup'(PC) | 'redirect'(모바일·태블릿). 팝업이 막히면 redirect로 다시 한다 */
   const signIn = useCallback(async (mode) => {
-    if (!persistenceDone) await persistenceReady;
     if (mode === 'redirect') return signInWithRedirect(auth, googleProvider);
     try {
       return await signInWithPopup(auth, googleProvider);
