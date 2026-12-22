@@ -410,3 +410,17 @@ button.rbtn { background: none; border: 0; padding: 0; font-family: inherit; cur
 /* ---- 고객 목록: 정렬 칩 ---- */
 .sort-chips { align-items: center; }
 .sort-lb { flex: none; display: inline-flex; align-items: center; gap: 0.25rem; font-size: 1rem; font-weight: 700; color: var(--color-text-sub); padding-right: 0.25rem; }
+
+/* ---- 주문 등록: 태블릿·PC 2단 (①② 왼쪽, ③④ 오른쪽) ---- */
+.oform { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.oform-col { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+.warn-note { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.75rem 1rem; border-radius: var(--radius); background: var(--color-wait-bg); color: var(--color-wait-text); border: 2px solid var(--color-amber-500); font-weight: 700; line-height: 1.45; }
+/* 카페24 주소를 나누지 못한 주문: 노란 "주소 확인" */
+.addr-check { display: inline-flex; align-items: center; gap: 0.25rem; height: 1.75rem; padding: 0 0.5rem; border-radius: 0.5rem; background: var(--color-wait-bg); color: var(--color-wait-text); border: 2px solid var(--color-amber-500); font-size: 0.9375rem; font-weight: 800; white-space: nowrap; }
+/* 고객 상세의 주문 이력 한 줄 (누르면 주문 상세) */
+.hist { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.5rem; padding: 0.75rem 1rem; background: var(--color-white); border: 1.5px solid var(--color-hair); border-radius: var(--radius); text-align: left; }
+.hist:hover { border-color: var(--color-paper-dark); }
+.hist-m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.125rem; }
+.hist-t { font-size: 1.125rem; font-weight: 800; }
+.hist-s { font-size: 1rem; color: var(--color-text-sub); }
+.hist-r { font-size: 1.125rem; font-weight: 800; white-space: nowrap; }

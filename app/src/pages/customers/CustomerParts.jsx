@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
-import { CallSmsButtons, EmptyState } from '../../components/ui.jsx';
+import { CallSmsButtons, EmptyState, Spinner } from '../../components/ui.jsx';
+import ErrorBanner from '../../components/ErrorBanner.jsx';
 import { useFeedback } from '../../components/Feedback.jsx';
 import SmsButton from '../../components/SmsButton.jsx';
 import { count, remove, updateProfile } from '../../data/repository.js';
@@ -14,6 +15,7 @@ import { backupRows } from '../../lib/customerCsv.js';
 import { downloadCsv } from '../../lib/csv.js';
 import { compactDate, daysBetween, formatPhone, josa, kDate, todayKST, won } from '../../lib/format.js';
 import { fillTemplate, telHref } from '../../lib/sms.js';
+import { isShipped, orderSummary, sortOrders } from '../../lib/orders.js';
 
 export const GRADES_Q = { col: 'grades', orderBy: [['order', 'asc']] };
 
@@ -190,10 +192,35 @@ export function CustomerDetail({ c, grades, profile, onDeleted }) {
       </section>
       <section className="stack-sm">
         <h3 className="t-sec">주문 이력</h3>
-        {/* 주문 화면을 Firestore에 연결하는 단계에서 이 고객의 주문 목록을 붙인다 */}
-        <p className="card pad sub">아직 주문이 없어요.</p>
+        <OrderHistory customerId={c.id} />
       </section>
     </div>
+  );
+}
+
+/** 이 고객의 주문 (customerId로 연결, 최근 주문일 순). 누르면 주문 상세로 간다 */
+function OrderHistory({ customerId }) {
+  const navigate = useNavigate();
+  const { data, loading, error, retry } = useCollection({ col: 'orders', where: [['customerId', '==', customerId]] });
+  if (loading) return <Spinner />;
+  if (error) return <ErrorBanner error={error} onRetry={retry} />;
+  if (!data.length) return <p className="card pad sub">아직 주문이 없어요.</p>;
+  return (
+    <ul className="stack-sm" style={{ gap: 8 }}>
+      {sortOrders(data, 'date', -1).map((o) => (
+        <li key={o.id}>
+          <button type="button" className="hist" onClick={() => navigate(`/orders/${o.id}`)}>
+            <span className="hist-m">
+              <span className="hist-t">{orderSummary(o)}</span>
+              <span className="hist-s">
+                {kDate(o.orderDate)} · {isShipped(o) ? '발송완료 ✓' : '미발송'} · {o.paid ? '입금 ✓' : '미입금'}
+              </span>
+            </span>
+            <span className="hist-r num">{won(o.totalAmount)}원</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

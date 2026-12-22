@@ -186,4 +186,42 @@ describe.skipIf(!hasEmulator)('repository.js (에뮬레이터)', () => {
     await repo.remove('products', id);
     expect(await repo.get('products', id)).toBeNull();
   });
+  it('주문: saveOrder·deleteOrders가 고객 누적값을 같은 batch에서 increment로 고친다', async () => {
+    const store = await import('../src/data/orderStore.js');
+    const { toCustomerDoc } = await import('../src/lib/customers.js');
+    const cid = await repo.add('customers', toCustomerDoc({ name: '김영희', phone: '010-1234-5678', registeredAt: '2026-12-01' }, { isNew: true }));
+    const cust = () => repo.get('customers', cid);
+    const doc = (total, date) => ({ customerId: cid, buyerName: '김영희', buyerPhone: '010-1234-5678', receiverName: '김영희', receiverPhone: '010-1234-5678', receiverZip: '06236', receiverAddress: '서울 강남구 테헤란로 1', receiverAddressDetail: '101호', deliveryMemo: '', items: [{ productId: 'p1', name: '사과', spec: '5kg', price: total - 4000, qty: 1 }], shippingFee: 4000, totalAmount: total, orderDate: date, payerName: '김영희', paid: false, searchText: '' });
+
+    // 새 주문 2건
+    const a = await store.saveOrder({ doc: doc(34000, '2026-12-10'), orders: [], customers: [{ id: cid }] });
+    let orders = await repo.listOnce('orders');
+    const b = await store.saveOrder({ doc: doc(54000, '2026-12-20'), orders, customers: [{ id: cid }] });
+    expect(await cust()).toMatchObject({ totalAmount: 88000, orderCount: 2, lastOrderDate: '2026-12-20' });
+    const saved = await repo.get('orders', a.id);
+    expect(saved).toMatchObject({ source: 'manual', shipStatus: 'unsent', totalAmount: 34000, customerId: cid });
+
+    // 수정: 금액 차이만큼만 더한다 (34000 → 40000)
+    orders = await repo.listOnce('orders');
+    await store.saveOrder({ doc: doc(40000, '2026-12-10'), prev: orders.find((o) => o.id === a.id), orders, customers: [{ id: cid }] });
+    expect(await cust()).toMatchObject({ totalAmount: 94000, orderCount: 2 });
+
+    // 삭제: 빼고, 최근 주문일은 남은 주문에서 다시 구한다 → 되돌리기
+    orders = await repo.listOnce('orders');
+    const undo = await store.deleteOrders(orders.filter((o) => o.id === b.id), { orders, customers: [{ id: cid }] });
+    expect(await cust()).toMatchObject({ totalAmount: 40000, orderCount: 1, lastOrderDate: '2026-12-10' });
+    await undo();
+    expect(await cust()).toMatchObject({ totalAmount: 94000, orderCount: 2, lastOrderDate: '2026-12-20' });
+    expect(await repo.get('orders', b.id)).toMatchObject({ totalAmount: 54000 });
+  });
+
+  it('주문: 처음 보는 주문자를 고객으로도 등록하면 새 고객과 주문을 한 번에 저장한다', async () => {
+    const store = await import('../src/data/orderStore.js');
+    const { toCustomerDoc } = await import('../src/lib/customers.js');
+    const newCustomer = toCustomerDoc({ name: '박새봄', phone: '010-5555-6666', registeredAt: '2026-12-22' }, { isNew: true });
+    const doc = { customerId: '', buyerName: '박새봄', buyerPhone: '010-5555-6666', receiverName: '박새봄', receiverPhone: '010-5555-6666', receiverZip: '1', receiverAddress: '주소', receiverAddressDetail: '없음', deliveryMemo: '', items: [], shippingFee: 0, totalAmount: 30000, orderDate: '2026-12-22', payerName: '박새봄', paid: true, searchText: '' };
+    const { id, customerId } = await store.saveOrder({ doc, newCustomer, orders: [], customers: [] });
+    expect(await repo.get('customers', customerId)).toMatchObject({ name: '박새봄', totalAmount: 30000, orderCount: 1, lastOrderDate: '2026-12-22' });
+    expect(await repo.get('orders', id)).toMatchObject({ customerId, paid: true, paidAt: expect.any(String) });
+  });
 });

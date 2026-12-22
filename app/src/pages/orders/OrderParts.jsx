@@ -7,11 +7,22 @@ import { useFeedback } from '../../components/Feedback.jsx';
 import { useOrderActions } from '../../features/orders/orderActions.js';
 import { DATE_CHIPS, STATUS_TABS } from '../../features/orders/useOrderList.js';
 import { digits, kDate, shortDate, won } from '../../lib/format.js';
-import { isShipped, orderSummary, payerOf, receiverAddress, sourceLabel } from '../../lib/orders.js';
+import { courierOptions, isShipped, needsAddressCheck, orderSummary, payerOf, receiverAddress, sourceLabel } from '../../lib/orders.js';
 import { phoneFmt } from '../../lib/phone.js';
 import { fillTemplate, telHref } from '../../lib/sms.js';
 import SmsButton from '../../components/SmsButton.jsx';
 import { isValidTrackingNo, openTracking } from '../../lib/tracking.js';
+
+/** 카페24 주소를 나누지 못한 주문 (상세주소가 "카페24 원본") */
+export function AddressCheck({ o }) {
+  if (!needsAddressCheck(o)) return null;
+  return (
+    <span className="addr-check" title="카페24에서 가져온 주소를 그대로 넣었어요. 주소가 맞는지 확인해 주세요">
+      <Icon name="alert" size={16} />
+      주소 확인
+    </span>
+  );
+}
 
 export function SourceTag({ o }) {
   if (!o.source || (o.source === 'manual' && !o.copiedFrom)) return null;
@@ -104,7 +115,7 @@ export function OrderCard({ o, selected, onSelect, active, onOpen, compact }) {
               <small>원</small>
             </span>
             <span className="ocard-date">
-              {shortDate(o.orderDate)} <SourceTag o={o} />
+              {shortDate(o.orderDate)} <SourceTag o={o} /> <AddressCheck o={o} />
             </span>
           </span>
         </button>
@@ -123,7 +134,7 @@ export function OrderCard({ o, selected, onSelect, active, onOpen, compact }) {
 export function OrderDetail({ o, onDeleted }) {
   const navigate = useNavigate();
   const act = useOrderActions();
-  const { couriers, courierById, defaultCourier, settings, actions } = useData();
+  const { couriers, courierById, defaultCourier, settings } = useData();
   const { showToast } = useFeedback();
   const [courierId, setCourierId] = useState(o.courierId || defaultCourier?.id || '');
   const [trk, setTrk] = useState(o.trackingNo || '');
@@ -136,14 +147,14 @@ export function OrderDetail({ o, onDeleted }) {
   }, [o.id, o.courierId, o.trackingNo, defaultCourier?.id]);
 
   const courier = courierById(o.courierId);
-  const options = couriers.filter((c) => c.active || c.id === o.courierId).map((c) => ({ value: c.id, label: c.name }));
+  // 기본 택배사를 맨 위에 (숨긴 택배사는 이 주문에 쓴 것만)
+  const options = courierOptions(couriers, o.courierId).map((c) => ({ value: c.id, label: c.isDefault ? `${c.name} (기본)` : c.name }));
 
   const saveTracking = async () => {
     if (!courierId) return setErr('택배사를 골라 주세요');
     if (!isValidTrackingNo(trk)) return setErr('운송장번호는 숫자 9자리 이상이에요. 다시 확인해 주세요');
     setErr('');
-    const undo = await actions.saveTracking([{ id: o.id, courierId, trackingNo: trk }]);
-    showToast('운송장번호를 저장했어요. 발송완료로 바꿨어요', { undo });
+    await act.saveTracking([{ id: o.id, courierId, trackingNo: trk }], '운송장번호를 저장했어요. 발송완료로 바꿨어요');
   };
 
   return (
@@ -182,7 +193,9 @@ export function OrderDetail({ o, onDeleted }) {
           <dt>연락처</dt>
           <dd className="num">{phoneFmt(o.receiverPhone)}</dd>
           <dt>주소</dt>
-          <dd>{receiverAddress(o)}</dd>
+          <dd>
+            {receiverAddress(o)} <AddressCheck o={o} />
+          </dd>
           <dt>배송메모</dt>
           <dd>{o.deliveryMemo || '없음'}</dd>
         </dl>

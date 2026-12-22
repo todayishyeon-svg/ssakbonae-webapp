@@ -8,7 +8,8 @@
 //   remove(col, id)                     지우기
 //   subscribe(query, onData, onError)   실시간 구독 → 해제 함수
 //   count(query)                        개수만 서버에서 센다 (온라인 필요)
-//   batchWrite(ops)                     여러 쓰기를 한 번에 (writeBatch, 500건씩)
+//   batchWrite(ops)                     여러 쓰기를 한 번에 (writeBatch, 500건씩). update에 inc: { 필드: 더할 수 }를 주면 increment
+//   newId(col)                          저장 전에 새 문서 번호를 만든다 (같은 batch에서 서로 가리킬 때)
 //   subscribeProfile / updateProfile    users/{uid} 문서 (농가 정보, 글씨 크기, 문자 템플릿)
 //
 // query는 컬렉션 이름('orders') 또는
@@ -23,6 +24,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
   limit as limitTo,
   onSnapshot,
   orderBy,
@@ -139,8 +141,22 @@ export async function count(q) {
 
 const BATCH_LIMIT = 500;
 
+function incFields(inc) {
+  return Object.fromEntries(
+    Object.entries(inc || {})
+      .filter(([, n]) => Number.isFinite(n) && n !== 0)
+      .map(([k, n]) => [k, increment(n)]),
+  );
+}
+
+/** 저장하기 전에 새 문서 번호를 만든다 (예: 새 고객과 그 고객의 주문을 한 batch로 저장) */
+export function newId(col) {
+  return doc(colRef(col)).id;
+}
+
 /**
- * 여러 쓰기를 writeBatch로 한 번에. ops: [{ type: 'set'|'update'|'delete', col, id, data }]
+ * 여러 쓰기를 writeBatch로 한 번에. ops: [{ type: 'set'|'update'|'delete', col, id, data, inc }]
+ * update의 inc: { totalAmount: 5000, orderCount: 1 }은 서버 값에 더한다(increment, 음수면 뺀다).
  * set은 createdAt·updatedAt, update는 updatedAt을 넣는다. 500건이 넘으면 500건씩 나눠 차례로 저장한다.
  * 그래서 "옮긴 뒤 지우기"처럼 순서가 있는 일은 지우기를 맨 끝에 둔다.
  */
@@ -153,7 +169,7 @@ export async function batchWrite(ops) {
     ops.slice(i, i + BATCH_LIMIT).forEach((op, k) => {
       const ref = refs[i + k];
       if (op.type === 'set') batch.set(ref, { ...clean(op.data), createdAt: now, updatedAt: now });
-      else if (op.type === 'update') batch.update(ref, { ...clean(op.data), updatedAt: now });
+      else if (op.type === 'update') batch.update(ref, { ...clean(op.data), ...incFields(op.inc), updatedAt: now });
       else if (op.type === 'delete') batch.delete(ref);
       else throw new RepoError('invalid-argument', `모르는 쓰기 종류예요: ${op.type}`);
     });

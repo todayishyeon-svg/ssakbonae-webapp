@@ -1,195 +1,120 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-// 화면들은 아직 임시 저장소를 쓴다. 다음 단계에서 repository.js(Firestore)로 옮긴다.
-import { repo, SETTINGS_ID } from './pendingStore.js';
+// 모든 컬렉션과 users/{uid} 문서를 repository.js로 구독해서 화면에 나눠 준다.
+// 주문 쓰기는 orderStore.js(고객 누적값을 같은 writeBatch에서 함께 고침)로 한다.
+import * as repo from './repository.js';
+import * as orderStore from './orderStore.js';
 import { DEFAULT_SETTINGS } from './defaults.js';
+import { useAuth } from '../app/AuthProvider.jsx';
 import { customerStats } from '../lib/stats.js';
-import { digits, todayStr } from '../lib/format.js';
-import { calcTotal, orderSearchText } from '../lib/orders.js';
+import { digits, todayKST } from '../lib/format.js';
 
 const DataCtx = createContext(null);
 
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
+const NOT_YET = '이 기능은 아직 저장소(Firestore)에 연결하지 않았어요. 다음 단계에서 연결해요.';
+const COLS = ['orders', 'customers', 'products', 'grades', 'couriers'];
 
 export function DataProvider({ children }) {
-  const [orders, setOrders] = useState([]);
-  const [customers, setCustomers] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [grades, setGrades] = useState([]);
-  const [couriers, setCouriers] = useState([]);
-  const [settingsRows, setSettingsRows] = useState([]);
+  const uid = useAuth()?.user?.uid;
+  const [rows, setRows] = useState({});
+  const [profile, setProfile] = useState(null);
+  const [errors, setErrors] = useState({});
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const offs = [
-      repo.subscribe('orders', null, setOrders),
-      repo.subscribe('customers', null, setCustomers),
-      repo.subscribe('products', null, (rows) => setProducts([...rows].sort(byOrder))),
-      repo.subscribe('grades', null, (rows) => setGrades([...rows].sort(byOrder))),
-      repo.subscribe('couriers', null, (rows) => setCouriers([...rows].sort(byOrder))),
-      repo.subscribe('settings', null, setSettingsRows),
-    ];
-    return () => offs.forEach((off) => off());
-  }, []);
+    if (!uid) {
+      setRows({});
+      setProfile(null);
+      setErrors({});
+      return undefined;
+    }
+    const fail = (key) => (error) => setErrors((e) => ({ ...e, [key]: error }));
+    const ok = (key) => setErrors((e) => (e[key] ? { ...e, [key]: null } : e));
+    try {
+      const offs = COLS.map((col) =>
+        repo.subscribe(
+          col,
+          (data) => {
+            ok(col);
+            setRows((r) => ({ ...r, [col]: col === 'orders' || col === 'customers' ? data : [...data].sort(byOrder) }));
+          },
+          fail(col),
+        ),
+      );
+      offs.push(
+        repo.subscribeProfile((p) => {
+          ok('profile');
+          setProfile(p || {});
+        }, fail('profile')),
+      );
+      return () => offs.forEach((off) => off());
+    } catch (error) {
+      setErrors({ all: error });
+      return undefined;
+    }
+  }, [uid, attempt]);
+
+  const orders = rows.orders || [];
+  const customers = rows.customers || [];
+  const products = rows.products || [];
+  const grades = rows.grades || [];
+  const couriers = rows.couriers || [];
+  const loading = !!uid && !errors.all && COLS.some((c) => !rows[c] && !errors[c]);
+  const error = errors.all || COLS.map((c) => errors[c]).find(Boolean) || errors.profile || null;
 
   const settings = useMemo(() => {
-    const s = settingsRows.find((r) => r.id === SETTINGS_ID) || {};
-    return { ...DEFAULT_SETTINGS, ...s, farm: { ...DEFAULT_SETTINGS.farm, ...s.farm }, smsTemplates: { ...DEFAULT_SETTINGS.smsTemplates, ...s.smsTemplates } };
-  }, [settingsRows]);
+    const p = profile || {};
+    return {
+      ...DEFAULT_SETTINGS,
+      farm: { name: p.farmName || '', phone: p.ownerPhone || '', addr: p.address || '' },
+      defaultShippingFee: Number.isInteger(p.defaultShippingFee) ? p.defaultShippingFee : DEFAULT_SETTINGS.defaultShippingFee,
+      cafe24Mapping: p.cafe24Mapping || {},
+      smsTemplates: { ...DEFAULT_SETTINGS.smsTemplates, ...(p.smsTemplates || {}) },
+    };
+  }, [profile]);
 
   const stats = useMemo(() => customerStats(orders), [orders]);
 
   const value = useMemo(() => {
     const courierById = (id) => couriers.find((c) => c.id === id);
-    const defaultCourier = courierById(settings.defaultCourierId) || couriers.find((c) => c.isDefault && c.active) || couriers.find((c) => c.active);
-
-    const withSearch = (o) => ({ ...o, searchText: orderSearchText(o) });
+    const defaultCourier = couriers.find((c) => c.isDefault && c.active !== false) || couriers.find((c) => c.active !== false);
+    const byIds = (ids) => ids.map((id) => orders.find((o) => o.id === id)).filter(Boolean);
 
     const actions = {
       /* ---- 설정 ---- */
-      // 늘 저장소의 최신 값 위에 덮어쓴다 (연달아 저장해도 앞의 변경이 사라지지 않게)
-      async saveSettings(patch) {
-        const cur = (await repo.get('settings', SETTINGS_ID)) || DEFAULT_SETTINGS;
-        return repo.batch([{ type: 'replace', col: 'settings', rows: [{ ...cur, ...patch, id: SETTINGS_ID }] }]);
-      },
+      saveSettings: (patch) => repo.updateProfile(patch),
 
       /* ---- 주문 ---- */
-      /** 주문 저장. 새 연락처면 고객도 같이 만든다 (ORD-01) */
-      async saveOrder(form, id) {
-        const ops = [];
-        let customerId = form.customerId;
-        const pd = digits(form.buyerPhone);
-        if (!customerId) {
-          const ex = customers.find((c) => (c.phoneDigits || digits(c.phone)) === pd);
-          if (ex) customerId = ex.id;
-        }
-        let newCustomer = null;
-        if (!customerId) {
-          newCustomer = {
-            id: `c-${Date.now().toString(36)}`,
-            name: form.buyerName,
-            phone: form.buyerPhone,
-            phoneDigits: pd,
-            zipcode: form.sameAsBuyer ? form.receiverZip : '',
-            address: form.sameAsBuyer ? form.receiverAddress : '',
-            addressDetail: form.sameAsBuyer ? form.receiverAddressDetail : '',
-            memo: '',
-            gradeId: grades[grades.length - 1]?.id || '',
-            registeredAt: todayStr(),
-          };
-          customerId = newCustomer.id;
-          ops.push({ type: 'add', col: 'customers', data: newCustomer });
-        }
-        const { sameAsBuyer, ...rest } = form;
-        const data = withSearch({ ...rest, customerId, totalAmount: calcTotal(form.items, form.shippingFee) });
-        if (id) ops.push({ type: 'update', col: 'orders', id, patch: data });
-        else ops.push({ type: 'add', col: 'orders', data: { source: 'manual', shipStatus: 'unsent', courierId: '', courierName: '', trackingNo: '', shippedAt: '', copiedFrom: '', cafe24OrderNo: '', ...data } });
-        const res = await repo.batch(ops);
-        return { order: id ? { id } : res[res.length - 1], newCustomer };
-      },
-      addOrders: (list) => repo.batch(list.map((o) => ({ type: 'add', col: 'orders', data: withSearch(o) }))),
-      /** 카페24 주문 가져오기 (C24-04): 연락처로 고객을 잇고, 처음 보는 분은 고객으로 등록 */
-      async importOrders(list) {
-        const byPhone = new Map(customers.map((c) => [c.phoneDigits || digits(c.phone), c.id]));
-        const ops = [];
-        let newCustomers = 0;
-        list.forEach((o, i) => {
-          const pd = digits(o.buyerPhone);
-          let cid = byPhone.get(pd);
-          if (!cid && pd) {
-            cid = `c-${Date.now().toString(36)}-${i}`;
-            byPhone.set(pd, cid);
-            newCustomers += 1;
-            const same = digits(o.receiverPhone) === pd;
-            ops.push({
-              type: 'add',
-              col: 'customers',
-              data: { id: cid, name: o.buyerName, phone: o.buyerPhone, phoneDigits: pd, zipcode: same ? o.receiverZip : '', address: same ? o.receiverAddress : '', addressDetail: '', memo: '', gradeId: grades[grades.length - 1]?.id || '', registeredAt: todayStr() },
-            });
-          }
-          ops.push({
-            type: 'add',
-            col: 'orders',
-            data: withSearch({ source: 'cafe24', payerName: o.buyerName, shipStatus: 'unsent', paid: true, courierId: '', courierName: '', trackingNo: '', shippedAt: '', copiedFrom: '', ...o, customerId: cid || '' }),
-          });
-        });
-        await repo.batch(ops);
-        return { newCustomers };
-      },
-      updateOrder: (id, patch) => repo.update('orders', id, patch),
-      /** 여러 주문 상태를 한 번에. 되돌리기용으로 바꾸기 전 값을 돌려준다 */
-      async patchOrders(ids, patchFn) {
-        const before = [];
-        const ops = [];
-        for (const id of ids) {
-          const o = orders.find((x) => x.id === id);
-          if (!o) continue;
-          const patch = patchFn(o);
-          before.push({ id, patch: Object.fromEntries(Object.keys(patch).map((k) => [k, o[k]])) });
-          ops.push({ type: 'update', col: 'orders', id, patch });
-        }
-        await repo.batch(ops);
-        return () => repo.batch(before.map((b) => ({ type: 'update', col: 'orders', id: b.id, patch: b.patch })));
-      },
+      /** 주문 저장 + 고객 누적값 (ORD-01·02·09). → { id, customerId } */
+      saveOrder: ({ doc, prev, newCustomer }) => orderStore.saveOrder({ doc, prev, newCustomer, orders, customers }),
+      /** 여러 주문 상태를 한 번에. 되돌리기 함수를 돌려준다 */
+      patchOrders: (ids, patchFn) => orderStore.patchOrders(byIds(ids).map((o) => ({ order: o, patch: patchFn(o) }))),
       setShipped(ids, on) {
-        return actions.patchOrders(ids, (o) => (on ? { shipStatus: 'sent', shippedAt: o.shippedAt || todayStr() } : { shipStatus: 'unsent' }));
+        return actions.patchOrders(ids, (o) => (on ? { shipStatus: 'sent', shippedAt: o.shippedAt || todayKST() } : { shipStatus: 'unsent', shippedAt: null }));
       },
       setPaid(ids, on) {
-        return actions.patchOrders(ids, () => ({ paid: on }));
+        return actions.patchOrders(ids, (o) => (on ? { paid: true, paidAt: o.paidAt || todayKST() } : { paid: false, paidAt: null }));
       },
       /** 운송장번호 저장 = 발송완료 (SHP-03) */
       saveTracking(entries) {
         return actions.patchOrders(entries.map((e) => e.id), (o) => {
           const e = entries.find((x) => x.id === o.id);
           const c = courierById(e.courierId);
-          return { courierId: e.courierId, courierName: c?.name || '', trackingNo: digits(e.trackingNo), shipStatus: 'sent', shippedAt: o.shippedAt || todayStr() };
+          return { courierId: e.courierId, courierName: c?.name || '', trackingNo: digits(e.trackingNo), shipStatus: 'sent', shippedAt: o.shippedAt || todayKST() };
         });
       },
-      async deleteOrders(ids) {
-        const removed = orders.filter((o) => ids.includes(o.id));
-        await repo.batch(ids.map((id) => ({ type: 'remove', col: 'orders', id })));
-        return () => repo.batch(removed.map((o) => ({ type: 'add', col: 'orders', data: o })));
+      deleteOrders: (ids) => orderStore.deleteOrders(byIds(ids), { orders, customers }),
+      // 주문 복제·카페24 가져오기는 다음 단계에서 연결한다
+      addOrders: async () => {
+        throw new Error(NOT_YET);
       },
-
-      /* ---- 고객 ---- */
-      async saveCustomer(form, id) {
-        const data = { ...form, phoneDigits: digits(form.phone) };
-        if (id) return repo.update('customers', id, data);
-        return repo.add('customers', { registeredAt: todayStr(), ...data });
+      importOrders: async () => {
+        throw new Error(NOT_YET);
       },
-      deleteCustomer: (id) => repo.remove('customers', id),
-
-      /* ---- 등급 ---- */
-      async saveGrades(list, removedIds) {
-        const fallback = list[list.length - 1]?.id;
-        const ops = list.map((g, i) => (g.isNew ? { type: 'add', col: 'grades', data: { id: g.id, name: g.name, order: i } } : { type: 'update', col: 'grades', id: g.id, patch: { name: g.name, order: i } }));
-        for (const rid of removedIds) {
-          ops.push({ type: 'remove', col: 'grades', id: rid });
-          for (const c of customers.filter((x) => x.gradeId === rid)) ops.push({ type: 'update', col: 'customers', id: c.id, patch: { gradeId: fallback } });
-        }
-        return repo.batch(ops);
-      },
-
-      /* ---- 택배사 ---- */
-      async saveCourier(form, id) {
-        if (id) return repo.update('couriers', id, form);
-        return repo.add('couriers', { isDefault: false, active: true, order: couriers.length, ...form });
-      },
-      async setDefaultCourier(id) {
-        await repo.batch(couriers.map((c) => ({ type: 'update', col: 'couriers', id: c.id, patch: { isDefault: c.id === id } })));
-        await actions.saveSettings({ defaultCourierId: id });
-      },
-      /** 주문에 쓰인 택배사는 지우지 않고 숨긴다 (CRR-02) */
-      async removeCourier(id) {
-        const used = orders.some((o) => o.courierId === id);
-        if (used) await repo.update('couriers', id, { active: false, isDefault: false });
-        else await repo.remove('couriers', id);
-        return used ? 'hidden' : 'deleted';
-      },
-
-      /* ---- 데이터 ---- */
     };
 
-    return { orders, customers, products, grades, couriers, settings, stats, courierById, defaultCourier, actions };
-  }, [orders, customers, products, grades, couriers, settings, stats]);
+    return { orders, customers, products, grades, couriers, settings, stats, courierById, defaultCourier, actions, loading, error, retry: () => setAttempt((n) => n + 1) };
+  }, [orders, customers, products, grades, couriers, settings, stats, loading, error]);
 
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>;
 }

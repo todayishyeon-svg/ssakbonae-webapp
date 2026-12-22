@@ -1,0 +1,71 @@
+// 주문 쓰기 (PRD 7-1 orders, ORD-01·02·04·05·07·09, SHP-03).
+// 주문을 저장·수정·삭제할 때 고객 누적값(totalAmount·orderCount·lastOrderDate)을 같은 writeBatch에서 함께 고친다.
+// 누적 금액·횟수는 increment로 차이만큼 더하거나 빼고, 최근 주문일은 남은 주문에서 다시 구한다.
+import { batchWrite, newId } from './repository.js';
+import { customerDeltas, lastOrderDateAfter, newOrderDefaults } from '../lib/orders.js';
+import { todayKST } from '../lib/format.js';
+
+/**
+ * 고객 누적값 쓰기들. before/after는 바뀌기 전·후 주문, orders는 지금 모든 주문(최근 주문일 계산용).
+ * 이미 지운 고객은 건너뛴다(없는 문서를 update하면 batch 전체가 실패하므로).
+ */
+function customerOps({ before = [], after = [], orders, customers, skipIds = [] }) {
+  const exists = new Set(customers.map((c) => c.id));
+  const removedIds = before.map((o) => o.id).filter(Boolean);
+  return Object.entries(customerDeltas(before, after))
+    .filter(([cid]) => exists.has(cid) && !skipIds.includes(cid))
+    .map(([cid, inc]) => ({
+      type: 'update',
+      col: 'customers',
+      id: cid,
+      inc,
+      data: { lastOrderDate: lastOrderDateAfter(orders, cid, removedIds, after) },
+    }));
+}
+
+/**
+ * 주문 저장. doc = toOrderDoc(...) 결과.
+ *  - prev: 고치는 주문(새 주문이면 없음)
+ *  - newCustomer: "고객으로도 등록할까요?"에 [등록]이면 toCustomerDoc(..., {isNew:true}) 결과
+ * → { id, customerId }
+ */
+export async function saveOrder({ doc, prev, newCustomer, orders, customers }) {
+  const ops = [];
+  let order = { ...doc };
+  let newCid = '';
+  if (newCustomer) {
+    newCid = newId('customers');
+    order = { ...order, customerId: newCid };
+    // 새 고객은 이 주문 하나를 담은 누적값으로 시작한다
+    ops.push({ type: 'set', col: 'customers', id: newCid, data: { ...newCustomer, totalAmount: order.totalAmount, orderCount: 1, lastOrderDate: order.orderDate } });
+  }
+  const id = prev ? prev.id : newId('orders');
+  const paidAt = order.paid ? (prev?.paid ? prev.paidAt || null : todayKST()) : null;
+  if (prev) ops.push({ type: 'update', col: 'orders', id, data: { ...order, paidAt } });
+  else ops.push({ type: 'set', col: 'orders', id, data: { ...newOrderDefaults(), ...order, paidAt } });
+  ops.push(...customerOps({ before: prev ? [prev] : [], after: [{ ...order, id }], orders, customers, skipIds: [newCid] }));
+  await batchWrite(ops);
+  return { id, customerId: order.customerId };
+}
+
+/** 주문 여러 건 지우기 + 고객 누적값 빼기. 되돌리기 함수를 돌려준다 */
+export async function deleteOrders(list, { orders, customers }) {
+  await batchWrite([...list.map((o) => ({ type: 'delete', col: 'orders', id: o.id })), ...customerOps({ before: list, orders, customers })]);
+  return async () => {
+    const left = orders.filter((o) => !list.some((x) => x.id === o.id));
+    await batchWrite([
+      ...list.map(({ id, createdAt, updatedAt, ...data }) => ({ type: 'set', col: 'orders', id, data })),
+      ...customerOps({ after: list, orders: left, customers }),
+    ]);
+  };
+}
+
+/**
+ * 상태만 바꾸기 (발송·입금·운송장). entries: [{ order, patch }] → 되돌리기 함수.
+ * 금액이 바뀌지 않으므로 고객 누적값은 건드리지 않는다.
+ */
+export async function patchOrders(entries) {
+  const before = entries.map(({ order, patch }) => ({ id: order.id, data: Object.fromEntries(Object.keys(patch).map((k) => [k, order[k] ?? null])) }));
+  await batchWrite(entries.map(({ order, patch }) => ({ type: 'update', col: 'orders', id: order.id, data: patch })));
+  return () => batchWrite(before.map((b) => ({ type: 'update', col: 'orders', id: b.id, data: b.data })));
+}

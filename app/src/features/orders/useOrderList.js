@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useData } from '../../data/DataContext.jsx';
+import { useCollection } from '../../lib/useCollection.js';
 import { useDebounced } from '../../lib/useBreakpoint.js';
-import { dateRange, inRange } from '../../lib/format.js';
+import { dateRange } from '../../lib/format.js';
 import { isShipped, matchOrder, sortOrders } from '../../lib/orders.js';
 
 export const DATE_CHIPS = [
@@ -19,6 +20,14 @@ export const STATUS_TABS = [
   { id: 'unpaid', label: '미입금', test: (o) => !o.paid },
   { id: 'paid', label: '입금', test: (o) => o.paid, hidden: true },
 ];
+
+/** orderDate 범위 쿼리. 전체 기간이면 조건 없이 최근 주문일 순 */
+export function orderRangeQuery(start, end) {
+  const where = [];
+  if (start > '0000-00-00') where.push(['orderDate', '>=', start]);
+  if (end < '9999-12-31') where.push(['orderDate', '<=', end]);
+  return { col: 'orders', where, orderBy: [['orderDate', 'desc']] };
+}
 
 /** 주문 목록 조건은 주소(?q=&period=&tab=)에 둔다 → 뒤로 가기 해도 그대로 */
 export function useOrderList() {
@@ -46,10 +55,10 @@ export function useOrderList() {
       { replace: true },
     );
 
-  const base = useMemo(() => {
-    const range = period === 'custom' ? [from || '0000-00-00', to || '9999-12-31'] : dateRange(period);
-    return orders.filter((o) => inRange(o.orderDate, range) && matchOrder(o, dq));
-  }, [orders, period, from, to, dq]);
+  // 기간은 Firestore에서 orderDate 범위로 가져온다 (ORD-03). 검색어·상태 탭은 가져온 목록을 브라우저에서 거른다 (PRD 7-4)
+  const [start, end] = period === 'custom' ? [from || '0000-00-00', to || '9999-12-31'] : dateRange(period);
+  const range = useCollection(orderRangeQuery(start, end));
+  const base = useMemo(() => range.data.filter((o) => matchOrder(o, dq)), [range.data, dq]);
 
   const counts = useMemo(() => Object.fromEntries(STATUS_TABS.map((t) => [t.id, base.filter(t.test).length])), [base]);
   const list = useMemo(() => {
@@ -60,6 +69,9 @@ export function useOrderList() {
   return {
     q, period, tab, from, to, sort, dir, list, counts,
     total: orders.length,
+    loading: range.loading,
+    error: range.error,
+    retry: range.retry,
     setQ: (v) => set({ q: v }),
     setPeriod: (v) => set({ period: v }),
     setTab: (v) => set({ tab: v === 'all' ? '' : v }),

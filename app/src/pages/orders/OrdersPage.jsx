@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Page from '../../components/Page.jsx';
 import Icon from '../../components/Icon.jsx';
-import { Checkbox, PayToggle, SearchBar, ShipToggle } from '../../components/ui.jsx';
+import { Checkbox, PayToggle, SearchBar, ShipToggle, Spinner } from '../../components/ui.jsx';
+import ErrorBanner from '../../components/ErrorBanner.jsx';
 import { useBreakpoint } from '../../lib/useBreakpoint.js';
 import { useData } from '../../data/DataContext.jsx';
 import { useOrderList } from '../../features/orders/useOrderList.js';
 import { useOrderActions } from '../../features/orders/orderActions.js';
-import { DateChips, OrderCard, OrderDetail, OrderMissing, OrdersEmpty, OrdersNoMatch, SourceTag, StatusTabs } from './OrderParts.jsx';
+import { AddressCheck, DateChips, OrderCard, OrderDetail, OrderMissing, OrdersEmpty, OrdersNoMatch, SourceTag, StatusTabs } from './OrderParts.jsx';
 import { shortDate, won } from '../../lib/format.js';
 import { isShipped, orderSummary, payerOf } from '../../lib/orders.js';
 import { phoneFmt } from '../../lib/phone.js';
@@ -41,6 +42,12 @@ export default function OrdersPage() {
   if (bp === 'desktop') return <DesktopOrders id={id} />;
   if (bp === 'tablet') return <TabletOrders id={id} />;
   return id ? <MobileOrderDetail id={id} /> : <MobileOrders />;
+}
+
+/** 목록·주문 정보를 못 불러왔을 때 빨간 띠 + [다시 불러오기] */
+function OrderErrors({ ol }) {
+  const d = useData();
+  return <ErrorBanner error={ol.error || d.error} onRetry={() => (ol.error ? ol.retry() : d.retry())} />;
 }
 
 function SelectAllLine({ ol, s }) {
@@ -82,6 +89,7 @@ function MobileOrders() {
   return (
     <>
       <Page title="주문">
+        <OrderErrors ol={ol} />
         <SearchBar value={ol.q} onChange={ol.setQ} placeholder="이름, 연락처, 입금자명으로 찾기" label="주문 검색" />
         <div className="row-btns">
           <button type="button" className="btn btn-quiet" onClick={() => navigate('/orders/import-cafe24')}>
@@ -95,8 +103,10 @@ function MobileOrders() {
         </div>
         <DateChips ol={ol} />
         <StatusTabs ol={ol} />
-        {ol.total === 0 ? (
-          <OrdersEmpty />
+        {ol.loading ? (
+          <Spinner />
+        ) : ol.total === 0 ? (
+          !ol.error && <OrdersEmpty />
         ) : ol.list.length === 0 ? (
           <OrdersNoMatch ol={ol} />
         ) : (
@@ -146,12 +156,13 @@ function MobileOrders() {
 }
 
 function MobileOrderDetail({ id }) {
-  const { orders } = useData();
+  const { orders, loading, error, retry } = useData();
   const navigate = useNavigate();
   const o = orders.find((x) => x.id === id);
   return (
     <Page title="주문 상세" back="/orders">
-      {o ? <OrderDetail o={o} onDeleted={() => navigate('/orders', { replace: true })} /> : <OrderMissing />}
+      <ErrorBanner error={error} onRetry={retry} />
+      {o ? <OrderDetail o={o} onDeleted={() => navigate('/orders', { replace: true })} /> : loading ? <Spinner /> : !error && <OrderMissing />}
     </Page>
   );
 }
@@ -159,7 +170,7 @@ function MobileOrderDetail({ id }) {
 /* ---------- 태블릿: 목록 | 상세 ---------- */
 function TabletOrders({ id }) {
   const navigate = useNavigate();
-  const { orders } = useData();
+  const { orders, loading } = useData();
   const ol = useOrderList();
   const s = useSelection(ol.list);
   const o = id && orders.find((x) => x.id === id);
@@ -185,12 +196,15 @@ function TabletOrders({ id }) {
       </div>
       <div className="split">
         <div className="split-list scroll">
+          <OrderErrors ol={ol} />
           <SearchBar value={ol.q} onChange={ol.setQ} placeholder="이름, 연락처, 입금자명" label="주문 검색" />
           <DateChips ol={ol} />
           <StatusTabs ol={ol} />
           {s.count > 0 && <InlineSelBar s={s} />}
-          {ol.total === 0 ? (
-            <OrdersEmpty />
+          {ol.loading ? (
+            <Spinner />
+          ) : ol.total === 0 ? (
+            !ol.error && <OrdersEmpty />
           ) : ol.list.length === 0 ? (
             <OrdersNoMatch ol={ol} />
           ) : (
@@ -210,7 +224,7 @@ function TabletOrders({ id }) {
               <OrderDetail o={o} onDeleted={() => navigate(`/orders${qs}`, { replace: true })} />
             </div>
           ) : id ? (
-            <OrderMissing />
+            loading ? <Spinner /> : <OrderMissing />
           ) : (
             <div className="empty" style={{ height: '100%', justifyContent: 'center' }}>
               <Icon name="back" size={40} style={{ color: 'var(--color-slate-400)' }} />
@@ -239,7 +253,7 @@ function SortTh({ ol, k, children, className }) {
 
 function DesktopOrders({ id }) {
   const navigate = useNavigate();
-  const { orders } = useData();
+  const { orders, loading } = useData();
   const act = useOrderActions();
   const ol = useOrderList();
   const s = useSelection(ol.list);
@@ -265,8 +279,9 @@ function DesktopOrders({ id }) {
             </>
           }
         >
+          <OrderErrors ol={ol} />
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
-            <div style={{ width: 400 }}>
+            <div style={{ width: '25rem' }}>
               <SearchBar value={ol.q} onChange={ol.setQ} placeholder="이름, 연락처, 입금자명으로 찾기" label="주문 검색" />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -275,8 +290,10 @@ function DesktopOrders({ id }) {
           </div>
           <StatusTabs ol={ol} />
           {s.count > 0 && <InlineSelBar s={s} />}
-          {ol.total === 0 ? (
-            <OrdersEmpty />
+          {ol.loading ? (
+            <Spinner />
+          ) : ol.total === 0 ? (
+            !ol.error && <OrdersEmpty />
           ) : ol.list.length === 0 ? (
             <OrdersNoMatch ol={ol} />
           ) : (
@@ -308,7 +325,12 @@ function DesktopOrders({ id }) {
                       <td className="num" style={{ whiteSpace: 'nowrap' }}>{shortDate(x.orderDate)}</td>
                       <td style={{ fontWeight: 800 }}>{x.buyerName}</td>
                       <td className="num" style={{ whiteSpace: 'nowrap' }}>{phoneFmt(x.buyerPhone)}</td>
-                      <td>{x.receiverName}</td>
+                      <td>
+                        <span className="cell-2" style={{ gap: 4 }}>
+                          <span>{x.receiverName}</span>
+                          <AddressCheck o={x} />
+                        </span>
+                      </td>
                       <td style={{ maxWidth: 220 }}>
                         <span className="ellipsis">{orderSummary(x)}</span>
                       </td>
@@ -353,7 +375,7 @@ function DesktopOrders({ id }) {
               닫기
             </button>
           </div>
-          <div className="drawer-b scroll">{o ? <OrderDetail o={o} onDeleted={close} /> : <OrderMissing />}</div>
+          <div className="drawer-b scroll">{o ? <OrderDetail o={o} onDeleted={close} /> : loading ? <Spinner /> : <OrderMissing />}</div>
         </aside>
       )}
     </>
