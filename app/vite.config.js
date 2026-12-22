@@ -10,6 +10,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt', // 새 버전이 있으면 "새 버전이 있어요 [새로고침]" (components/UpdatePrompt.jsx)
       injectRegister: false,
+      includeManifestIcons: false, // 아이콘은 globPatterns(png)로 이미 미리 저장된다 (중복 방지)
       manifest: {
         id: '/',
         name: '싹보내',
@@ -28,7 +29,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,ico,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,png,ico}'], // manifest.webmanifest는 플러그인이 직접 넣는다
         globIgnores: ['samples/**'], // 예시 파일은 받을 때만
         navigateFallback: '/index.html',
         // Firebase 로그인 도우미(/__/auth/…)는 서비스 워커가 가로채지 않는다

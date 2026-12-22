@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react';
 
+// 열린 창 차례 (맨 뒤가 맨 위 창). 창 위에 또 창이 열리면 맨 위 창만 Tab을 맡는다
+const stack = [];
+
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])';
 
 /**
@@ -15,6 +18,7 @@ export function useFocusTrap({ prefer } = {}) {
     const box = ref.current;
     if (!box) return undefined;
     const opener = document.activeElement;
+    stack.push(box);
     const list = () => [...box.querySelectorAll(FOCUSABLE)].filter((el) => el.getClientRects().length > 0);
     if (!box.contains(document.activeElement)) {
       const area = prefer && box.querySelector(prefer);
@@ -23,7 +27,7 @@ export function useFocusTrap({ prefer } = {}) {
       target.focus({ preventScroll: false });
     }
     const onKey = (e) => {
-      if (e.key !== 'Tab') return;
+      if (e.key !== 'Tab' || stack[stack.length - 1] !== box) return;
       const els = list();
       if (els.length === 0) {
         e.preventDefault();
@@ -43,6 +47,8 @@ export function useFocusTrap({ prefer } = {}) {
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
+      const i = stack.lastIndexOf(box);
+      if (i >= 0) stack.splice(i, 1);
       // 창을 연 버튼이 아직 화면에 있으면 그리로 돌아간다
       if (opener && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };

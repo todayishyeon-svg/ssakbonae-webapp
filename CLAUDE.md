@@ -65,7 +65,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Firebase 설정 파일(저장소 맨 위):** `firestore.rules`, `firestore.indexes.json`, `firebase.json`(hosting은 `app/dist`, SPA rewrite, 에뮬레이터 firestore 8080). 아직 배포하지 않았다. 2026-12-22 확인: 실제 프로젝트는 지금 규칙이 열려 있어 남의 `users/` 문서도 읽힌다(규칙 배포 필요).
   - 규칙 검사: 고객은 이름(빈칸만 X)과 `phoneDigits`, 주문은 `receiverZip` 숫자 5자리·`receiverAddress`·`receiverAddressDetail`(빈칸만 X)·`shipStatus`(unsent|sent)·정수 `totalAmount` ≥ 0. update도 고친 뒤 문서 전체를 검사한다. 앱 검사(`validateOrderForm`, 카페24 `orderProblem`·`REQUIRED_FIELDS`의 receiverZip)도 같게 맞춘다.
 - **홈 화면에 추가(PWA):** `vite.config.js`의 `VitePWA`(이름·짧은 이름 싹보내, theme #15803D, background #F7F6F1, standalone, registerType 'prompt').
-  - 서비스 워커는 앱 파일만 미리 저장한다(`runtimeCaching: []`, googleapis 요청은 캐시하지 않음 — Firestore는 자체 오프라인 저장을 씀). `samples/`는 빼고, 주소창 이동은 `index.html`로.
+  - 서비스 워커는 앱 파일만 미리 저장한다(`runtimeCaching: []`, googleapis 요청은 캐시하지 않음 — Firestore는 자체 오프라인 저장을 씀). `samples/`는 빼고, 주소창 이동은 `index.html`로. manifest·아이콘이 두 번 들어가지 않게 `includeManifestIcons: false`, globPatterns에 webmanifest 없음(17개).
   - 새 버전: `components/UpdatePrompt.jsx`가 `virtual:pwa-register/react`로 "새 버전이 있어요 [새로고침]" 토스트(`duration: null`, 안 닫힘)를 띄우고 한 시간마다 확인한다. 개발 서버에서는 서비스 워커가 없으니 `npm run build` + `npm run preview`로 확인한다.
   - 아이콘: `node scripts/make-icons.mjs`(sharp)가 `image/log/ssakbonae-logo-1.png`(세로 로고, `docs/brand/logo-vertical.png`는 없음)에서 상자 심벌을 잘라 `public/`에 pwa-192·512·maskable-512, apple-touch-icon 180, favicon.ico(32)·favicon-48을 만든다. 원본은 건드리지 않는다.
   - 빌드는 `manualChunks`(xlsx·firestore·firebase·react·vendor)로 나눠 경고 없이 끝나야 한다.
@@ -73,7 +73,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **접근성(2026-12-22 점검):** 360·820·1440px(그리고 320px, 200% 확대에 해당하는 640·720px, 글씨 156%)에서 모든 화면에 가로 스크롤 없음, 누르는 곳 56px 이상, 글자 대비 4.5:1 이상, 아이콘만 있는 버튼 없음, 라벨 연결됨.
   - 발송·입금·기본 택배사 색(`--color-ship`·`--color-paid`·`--color-accent`)은 시안 색을 흰 글자 대비 4.5:1이 되게 조금 어둡게 했다.
   - `.btn`은 글자가 줄을 바꿀 수 있고(`white-space: normal`), `.row-btns`·`.ocard-tgs`·홈 숫자 카드는 글씨가 커지면 아래 줄로 내려간다. 홈 영수증 카드는 좁아지면(`@container` 17rem) 꾸밈 띠를 숨긴다.
-  - 창(`BottomSheet`·`ConfirmDialog`·모바일 주소 검색)은 `lib/useFocusTrap.js`로 열리면 안쪽으로 포커스, Tab은 창 안에서만, 닫히면 연 버튼으로 돌아간다. 주문 등록은 마우스 없이 Tab·Enter로 끝까지 된다(주소 검색 → 상세주소로 커서, 수량 [덜기]·[더하기]).
+  - 창(`BottomSheet`·`ConfirmDialog`·모바일 주소 검색)은 `lib/useFocusTrap.js`로 열리면 안쪽으로 포커스, Tab은 창 안에서만, 닫히면 연 버튼으로 돌아간다. 창 위에 창이 열리면 맨 위 창만 Tab을 맡는다(모듈 안 `stack`). 주문 등록은 마우스 없이 Tab·Enter로 끝까지 된다(주소 검색 → 상세주소로 커서, 수량 [덜기]·[더하기]).
 
 ## 명령어 (`app/`에서 실행)
 

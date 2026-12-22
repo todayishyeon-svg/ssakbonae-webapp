@@ -113,7 +113,7 @@ function FarmForm({ profile }) {
 
 /** 데이터 백업: 고객·상품·주문을 시트별로 담은 .xlsx 하나 (싹보내_전체백업_YYYYMMDD.xlsx) */
 function FullBackup({ lastBackup }) {
-  const { customers, products, orders, grades, loading, error } = useData();
+  const { customers, products, orders, grades, loading, error, retry } = useData();
   const { run } = useFirestoreAction();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -147,9 +147,20 @@ function FullBackup({ lastBackup }) {
       </div>
       <button type="button" className="btn btn-sub btn-block" onClick={download} disabled={busy || notReady} aria-busy={busy}>
         <Icon name="download" size={22} />
-        {busy ? '백업 파일을 만들고 있어요' : notReady ? '정보를 불러오고 있어요' : '전체 백업 받기 (.xlsx)'}
+        {busy ? '백업 파일을 만들고 있어요' : error ? '지금은 받을 수 없어요' : loading ? '정보를 불러오고 있어요' : '전체 백업 받기 (.xlsx)'}
       </button>
-      {error && <p className="hint">정보를 불러오지 못해 지금은 받을 수 없어요. 위의 [다시 불러오기]를 눌러 주세요.</p>}
+      {error && (
+        <>
+          <p className="err" role="alert">
+            <Icon name="alert" size={18} />
+            고객·상품·주문을 불러오지 못해 지금은 받을 수 없어요. 인터넷 연결을 확인하고 [다시 불러오기]를 눌러 주세요.
+          </p>
+          <button type="button" className="btn btn-quiet btn-block" onClick={retry}>
+            <Icon name="refresh" size={20} />
+            다시 불러오기
+          </button>
+        </>
+      )}
     </section>
   );
 }
