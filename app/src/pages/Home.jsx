@@ -74,7 +74,7 @@ export default function Home() {
       <div className="slip-body">
         <p className="slip-k">
           <span>{periodLabel} 들어온 주문 기준</span>
-          <span className="num">{shortDate(today)}</span>
+          <span className="num" style={{ whiteSpace: 'nowrap' }}>{shortDate(today)}</span>
         </p>
         {s.unsent > 0 && (
           <p className="slip-big">
@@ -136,7 +136,8 @@ export default function Home() {
       style={{
         display: 'grid',
         gap: bp === 'mobile' ? 10 : 14,
-        gridTemplateColumns: bp === 'desktop' ? '1fr 1.6fr 1fr 1fr 1.6fr 1.6fr' : bp === 'tablet' ? 'repeat(3, minmax(0, 1fr))' : '1fr 1fr',
+        // 휴대폰: 두 줄씩, 글씨를 아주 크게 키워 카드가 좁아지면 한 줄에 하나
+        gridTemplateColumns: bp === 'desktop' ? '1fr 1.6fr 1fr 1fr 1.6fr 1.6fr' : bp === 'tablet' ? 'repeat(3, minmax(0, 1fr))' : 'repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr))',
       }}
     >
       <Stat k="주문 건수" v={s.count} m={delta('count', '건')} />

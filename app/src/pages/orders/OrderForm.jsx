@@ -153,7 +153,10 @@ function OrderFields({ editing, copyFrom, title }) {
   const goods = goodsAmount(f.items);
   const fee = Number(digits(f.shippingFee)) || 0;
   const hasBuyerAddr = !!(f.buyerZip && f.buyerAddress);
-  const showBuyerAddr = f.sameAsBuyer && (!hasBuyerAddr || editAddr || errors.buyerAddress || errors.buyerAddressDetail);
+  // 요약(주소 한 줄 + [주소 바꾸기])은 고른 고객의 주소가 상세주소까지 다 있을 때만. 이 화면에서 주소를 고치기 시작하면
+  // 칸을 계속 보여 준다 (검색 직후 칸이 사라지면 상세주소를 못 넣고, 키보드 포커스도 잃는다)
+  const buyerAddrComplete = hasBuyerAddr && !!(f.buyerAddressDetail || '').trim();
+  const showBuyerAddr = f.sameAsBuyer && (!buyerAddrComplete || editAddr || errors.buyerAddress || errors.buyerAddressDetail);
 
   const addProduct = (p) => {
     setF((x) => {
@@ -263,7 +266,10 @@ function OrderFields({ editing, copyFrom, title }) {
               value={{ zipcode: f.buyerZip, address: f.buyerAddress, addressDetail: f.buyerAddressDetail }}
               error={errors.buyerAddress}
               detailError={errors.buyerAddressDetail}
-              onChange={(p) => up({ ...(p.zipcode !== undefined && { buyerZip: p.zipcode, buyerAddress: p.address }), ...(p.addressDetail !== undefined && { buyerAddressDetail: p.addressDetail }) })}
+              onChange={(p) => {
+                setEditAddr(true);
+                up({ ...(p.zipcode !== undefined && { buyerZip: p.zipcode, buyerAddress: p.address }), ...(p.addressDetail !== undefined && { buyerAddressDetail: p.addressDetail }) });
+              }}
             />
           </>
         ) : (
@@ -311,14 +317,17 @@ function OrderFields({ editing, copyFrom, title }) {
               </span>
               <div className="item-f">
                 <div className="qty" role="group" aria-label={`${it.name} 수량`}>
-                  <button type="button" onClick={() => setQty(i, it.qty - 1)} aria-label={it.qty === 1 ? '빼기' : '하나 덜'}>
-                    <Icon name="minus" size={24} stroke={2.6} />
+                  {/* 아이콘만 두지 않고 이름을 함께 보인다 (1개일 때 누르면 상품을 뺀다) */}
+                  <button type="button" onClick={() => setQty(i, it.qty - 1)}>
+                    <Icon name="minus" size={22} stroke={2.6} />
+                    <span className="qty-l">{it.qty === 1 ? '빼기' : '덜기'}</span>
                   </button>
                   <span className="q" aria-live="polite">
                     {it.qty}
                   </span>
-                  <button type="button" onClick={() => setQty(i, it.qty + 1)} aria-label="하나 더">
-                    <Icon name="plus" size={24} stroke={2.6} />
+                  <button type="button" onClick={() => setQty(i, it.qty + 1)}>
+                    <Icon name="plus" size={22} stroke={2.6} />
+                    <span className="qty-l">더하기</span>
                   </button>
                 </div>
                 <span className="item-sub">소계 {won(it.price * it.qty)}원</span>

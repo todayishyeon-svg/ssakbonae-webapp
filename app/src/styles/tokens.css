@@ -9,7 +9,7 @@
   --color-primary-light: #E8F7EE;
   --color-navy: #1E293B;           /* 제목, 헤더, 선택 칩 */
   --color-navy-line: #1E3A8A;      /* 링크, 포커스 테두리 */
-  --color-accent: #E82127;         /* 기본 택배사 배지 */
+  --color-accent: #D51E24;         /* 기본 택배사 배지 (시안 #E82127을 대비 4.5:1 이상으로 어둡게) */
   --color-danger: #C62828;         /* 삭제, 미입금 */
 
   /* 행동 버튼 (시안: 검정 주 버튼) */
@@ -18,8 +18,8 @@
   --color-action-press: #333333;
 
   /* 상태 */
-  --color-ship: #0093BA;           /* 발송완료 */
-  --color-paid: #2F9B30;           /* 입금 */
+  --color-ship: #007797;           /* 발송완료 (시안 #0093BA를 흰 글자 대비 4.5:1 이상으로 어둡게) */
+  --color-paid: #267E27;           /* 입금 (시안 #2F9B30을 대비 4.5:1 이상으로 어둡게) */
   --color-wait-bg: #FEF3C7;        /* 미발송 */
   --color-wait-line: #D97706;
   --color-wait-text: #78350F;

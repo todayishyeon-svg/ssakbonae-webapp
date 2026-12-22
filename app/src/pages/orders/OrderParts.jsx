@@ -206,7 +206,8 @@ export function OrderDetail({ o, onDeleted }) {
           {won(o.totalAmount)}
           <span style={{ fontSize: '1.25rem', marginLeft: 2 }}>원</span>
         </p>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        {/* 글씨를 키워 한 줄에 둘이 안 들어가면 위아래로 */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 9rem), 1fr))', gap: 10 }}>
           <ShipToggle on={isShipped(o)} onClick={() => act.toggleShip(o)} big wide />
           <PayToggle on={o.paid} onClick={() => act.togglePay(o)} big wide />
         </div>

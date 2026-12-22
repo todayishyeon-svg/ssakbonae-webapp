@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import Button from './Button.jsx';
+import { useFocusTrap } from '../lib/useFocusTrap.js';
 
 /** 확인 창. 삭제처럼 되돌리기 어려운 일은 danger로 빨강 버튼을 쓴다 (PRD 4-1).
  *  [확인] → true, [취소] → false, 바깥 누르기·Esc → null (셋 다 구분해야 하는 곳에서 쓴다)
@@ -7,6 +8,7 @@ import Button from './Button.jsx';
 export default function ConfirmDialog({ title, body, ok = '확인', cancel = '취소', danger, focusCancel, onClose }) {
   const okRef = useRef(null);
   const cancelRef = useRef(null);
+  const boxRef = useFocusTrap(); // 먼저 불러야 창을 연 버튼을 기억한다
   useEffect(() => {
     (focusCancel ? cancelRef : okRef).current?.focus();
     const onKey = (e) => e.key === 'Escape' && onClose(null);
@@ -16,7 +18,7 @@ export default function ConfirmDialog({ title, body, ok = '확인', cancel = '�
   return (
     <>
       <div className="dscrim" onClick={() => onClose(null)} />
-      <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlg-t" aria-describedby={body ? 'dlg-b' : undefined}>
+      <div className="dialog" ref={boxRef} role="alertdialog" aria-modal="true" aria-labelledby="dlg-t" aria-describedby={body ? 'dlg-b' : undefined}>
         <p className="t" id="dlg-t">
           {title}
         </p>

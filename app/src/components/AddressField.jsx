@@ -9,6 +9,7 @@ import { DaumPostcodeEmbed } from 'react-daum-postcode';
 import Icon from './Icon.jsx';
 import { Modal } from './BottomSheet.jsx';
 import { useBreakpoint } from '../lib/useBreakpoint.js';
+import { useFocusTrap } from '../lib/useFocusTrap.js';
 
 export const NO_DETAIL = '없음';
 
@@ -26,6 +27,7 @@ export function pickAddress(d) {
 
 function PostcodeLayer({ onPick, onClose }) {
   const bp = useBreakpoint();
+  const fullRef = useFocusTrap({ prefer: '.postcode-full-b' }); // 모바일 전체 화면일 때만 붙는다 (넓은 화면은 Modal이 맡음)
   const embed = (
     <DaumPostcodeEmbed
       className="postcode-embed"
@@ -51,7 +53,7 @@ function PostcodeLayer({ onPick, onClose }) {
 
   if (bp === 'mobile') {
     return createPortal(
-      <div className="postcode-full" role="dialog" aria-modal="true" aria-label="주소 검색">
+      <div className="postcode-full" role="dialog" aria-modal="true" aria-label="주소 검색" ref={fullRef} tabIndex={-1}>
         <div className="postcode-full-h">
           <h2 className="t-sec">주소 검색</h2>
           <button type="button" className="btn btn-quiet" onClick={onClose}>
