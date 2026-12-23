@@ -17,7 +17,7 @@ if (!existsSync(envPath)) {
 const line = readFileSync(envPath, 'utf8')
   .split(/\r?\n/)
   .find((l) => /^\s*VITE_FIREBASE_PROJECT_ID\s*=/.test(l));
-const projectId = (line || '').split('=').slice(1).join('=').trim().replace(/^['"]|['"]$/g, '');
+const projectId = (line || '').split('=').slice(1).join('=').replace(/\s+#.*$/, '').trim().replace(/^['"]|['"]$/g, ''); // 뒤에 붙은 # 메모는 뺀다
 
 if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId)) {
   console.error('app/.env의 VITE_FIREBASE_PROJECT_ID가 비어 있거나 프로젝트 ID 모양이 아니에요. Firebase 콘솔 > 프로젝트 설정에서 "프로젝트 ID"를 확인해 주세요.');

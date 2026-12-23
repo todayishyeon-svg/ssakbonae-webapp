@@ -19,13 +19,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
-      VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-      VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
-      VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
-      VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-      VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+    # VITE_FIREBASE_* 는 필요한 단계(비밀값 확인·빌드)에만 넣고, 배포 단계는 프로젝트 ID만 받는다
     defaults:
       run:
         working-directory: app
@@ -46,6 +40,12 @@ jobs:
 
       - name: 비밀값이 모두 있는지 확인
         env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           HAS_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }} # 값은 꺼내지 않고 있는지만
         run: |
           missing=""
@@ -54,7 +54,7 @@ jobs:
           done
           if [ "$HAS_SERVICE_ACCOUNT" != "true" ]; then missing="$missing FIREBASE_SERVICE_ACCOUNT"; fi
           if [ -n "$missing" ]; then
-            echo "::error::GitHub Secrets에 다음 값이 없어요:$missing (README 배포 체크리스트 4번을 보세요)"
+            echo "::error::GitHub Secrets에 다음 값이 없어요:$missing (README 배포 체크리스트 6번을 보세요)"
             exit 1
           fi
 
@@ -64,10 +64,23 @@ jobs:
       - name: 단위 테스트
         run: npm test
 
+      # Firestore 에뮬레이터 파일(jar)을 매번 받지 않게 저장해 둔다
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('app/package-lock.json') }}
+
       - name: 보안 규칙 시험 (에뮬레이터)
         run: npm run test:rules
 
       - name: 빌드
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
         run: npm run build
 
       - name: Google Cloud 인증 (서비스 계정)
@@ -78,8 +91,12 @@ jobs:
       # 규칙·색인을 먼저, 그다음 호스팅 (PRD 8-2 순서). 프로젝트는 .firebaserc 대신 비밀값의 프로젝트 ID로 고른다.
       - name: 규칙·색인 배포
         working-directory: .
+        env:
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
         run: app/node_modules/.bin/firebase deploy --only firestore:rules,firestore:indexes --project "$VITE_FIREBASE_PROJECT_ID" --non-interactive
 
       - name: 호스팅 배포
         working-directory: .
+        env:
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
         run: app/node_modules/.bin/firebase deploy --only hosting --project "$VITE_FIREBASE_PROJECT_ID" --non-interactive

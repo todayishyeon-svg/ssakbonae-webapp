@@ -116,11 +116,12 @@ npm run firebase:use     # .env의 VITE_FIREBASE_PROJECT_ID를 읽어 ../.fireba
    - 서비스 계정 키 만드는 법:
      1. [Google Cloud 콘솔](https://console.cloud.google.com) > IAM 및 관리자 > 서비스 계정 > 서비스 계정 만들기로 계정을 만들어요(예: `github-deploy`).
      2. 아래 역할을 줘요.
-        - Firebase Hosting 관리자
-        - Firebase Rules 관리자
-        - Cloud Datastore 색인 관리자
-        - API 키 뷰어
-        - 서비스 사용량 소비자
+        - Firebase Hosting 관리자 (`roles/firebasehosting.admin`)
+        - Firebase Rules 관리자 (`roles/firebaserules.admin`)
+        - Cloud Datastore 색인 관리자 (`roles/datastore.indexAdmin`)
+        - API 키 뷰어 (`roles/serviceusage.apiKeysViewer`)
+        - 서비스 사용량 소비자 (`roles/serviceusage.serviceUsageConsumer`)
+        - 역할 이름이 화면에서 조금 다르게 보이면 괄호 안의 영문 ID로 검색해요.
      3. 그 계정 > 키 > 키 추가 > JSON으로 파일을 받아요.
      4. 받은 파일을 메모장으로 열어 전체를 복사해 Secret 값에 붙여 넣어요.
    - 받은 JSON 파일은 등록한 뒤 컴퓨터에서 지우고, 저장소에는 절대 넣지 않아요.
