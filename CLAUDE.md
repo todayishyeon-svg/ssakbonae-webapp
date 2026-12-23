@@ -62,7 +62,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - 오류 문구는 `lib/firebaseErrors.js`의 `toKoreanMessage(error)`로 만든다(모르는 코드는 "(오류 코드: …)"를 붙인다). `popup-closed-by-user`는 알리지 않는다.
 - **Firebase:** `app/src/firebase.js`가 `.env`의 `VITE_FIREBASE_*` 6개로 초기화하고 `app`, `auth`, `googleProvider`, `db`(persistentLocalCache + 여러 탭)를 내보낸다. 값이 비면 `firebaseConfigError`를 내보내고, `app/App.jsx`가 안내 화면을 보여 준다.
 - **설치만 하고 아직 안 쓰는 패키지:** `dayjs`(날짜는 아직 `lib/format.js`가 직접 계산), `react-daum-postcode`(주소 검색은 아직 `components/AddressSearch.jsx`가 스크립트를 직접 불러옴).
-- **Firebase 설정 파일(저장소 맨 위):** `firestore.rules`, `firestore.indexes.json`, `firebase.json`(hosting은 `app/dist`, SPA rewrite, 에뮬레이터 firestore 8080). 아직 배포하지 않았다. 2026-12-22 확인: 실제 프로젝트는 지금 규칙이 열려 있어 남의 `users/` 문서도 읽힌다(규칙 배포 필요).
+- **Firebase 설정 파일(저장소 맨 위):** `firestore.rules`, `firestore.indexes.json`, `firebase.json`(hosting은 `app/dist`, 모든 주소 → `/index.html` rewrite, 에뮬레이터 firestore 8080). 규칙은 2026-12-22에 실제 프로젝트에 배포했다(남의 `users/` 문서 읽기 거부 확인). 호스팅은 아직 배포하지 않았다.
+  - 캐시 헤더는 순서대로 덮어쓴다: `**` no-cache(화면 주소·index.html·sw.js·manifest) → `/assets/**`·`/workbox-*.js` 1년 immutable → png·ico 하루 → `/samples/**` 한 시간.
+  - 윈도우의 Hosting 에뮬레이터(superstatic의 glob-slasher가 `/`를 `\`로 바꿈)는 사용자 헤더를 하나도 붙이지 않는다. rewrite는 되니 헤더는 배포 뒤 `curl -I`로 확인한다.
+  - `.firebaserc`는 git에 올리지 않는다(`.gitignore`). `app/`에서 `npm run firebase:use`(`scripts/write-firebaserc.mjs`)가 `.env`의 `VITE_FIREBASE_PROJECT_ID`로 만든다.
   - 규칙 검사: 고객은 이름(빈칸만 X)과 `phoneDigits`, 주문은 `receiverZip` 숫자 5자리·`receiverAddress`·`receiverAddressDetail`(빈칸만 X)·`shipStatus`(unsent|sent)·정수 `totalAmount` ≥ 0. update도 고친 뒤 문서 전체를 검사한다. 앱 검사(`validateOrderForm`, 카페24 `orderProblem`·`REQUIRED_FIELDS`의 receiverZip)도 같게 맞춘다.
 - **홈 화면에 추가(PWA):** `vite.config.js`의 `VitePWA`(이름·짧은 이름 싹보내, theme #15803D, background #F7F6F1, standalone, registerType 'prompt').
   - 서비스 워커는 앱 파일만 미리 저장한다(`runtimeCaching: []`, googleapis 요청은 캐시하지 않음 — Firestore는 자체 오프라인 저장을 씀). `samples/`는 빼고, 주소창 이동은 `index.html`로. manifest·아이콘이 두 번 들어가지 않게 `includeManifestIcons: false`, globPatterns에 webmanifest 없음(17개).
@@ -80,6 +83,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm install`: `xlsx`는 npm이 아니라 SheetJS CDN tarball에서 받는다.
 - `npm run dev`: Vite 개발 서버, 5173 포트. 설치·.env 만드는 법은 `README.md`. `host: true`라서 같은 와이파이의 휴대폰으로도 열린다. `.env`를 바꾸면 서버를 다시 켜야 한다.
 - `npm run build`, `npm run preview`
+- `npm run firebase:use`: `.env`의 프로젝트 ID로 저장소 맨 위 `.firebaserc`를 만든다(배포 전).
 - `npm test`: Vitest. 테스트 하나만 돌리려면 `npx vitest run -t "주문번호로 묶고"`.
   - `src/lib/lib.test.js`: 카페24 파싱, 송장 CSV, 연락처, 날짜, 집계, 문자, 배송조회
   - `src/lib/format.test.js`: format.js, toKoreanMessage, josa
@@ -160,7 +164,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 배포 (PRD §8-2)
 
 - Firestore 리전은 `asia-northeast3`이다. `.env`에 `VITE_FIREBASE_*`를 넣고 `VITE_STORAGE=firestore`로 둔다.
-- `firebase deploy --only firestore:rules,firestore:indexes`를 먼저 하고, `npm run build`, `firebase deploy --only hosting` 순서로 한다. 나중에 GitHub Actions로 `main`에 병합하면 자동 배포한다.
+- `firebase deploy --only firestore:rules,firestore:indexes`를 먼저 하고, `npm run build`, `firebase deploy --only hosting` 순서로 한다. 체크리스트와 명령은 `README.md` "6. 배포".
+- 자동 배포: `.github/workflows/deploy.yml`(main push·손으로 실행). 비밀값 검사 → `npm ci` → `npm test` → `npm run test:rules`(Java 21) → `npm run build` → `google-github-actions/auth`(Secret `FIREBASE_SERVICE_ACCOUNT`) → 규칙·색인 → 호스팅. 프로젝트는 `--project $VITE_FIREBASE_PROJECT_ID`로 고른다. `VITE_FIREBASE_*` 6개도 Secrets에서만 읽는다.
 - Authentication의 승인된 도메인에 배포 주소를 추가한다.
 
 ## 열린 질문 (PRD §8-5)
