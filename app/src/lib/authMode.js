@@ -7,6 +7,8 @@
 
 const PENDING_KEY = 'ssakbonae:auth-redirect-pending';
 const FAILED_KEY = 'ssakbonae:auth-redirect-failed';
+// sessionStorage를 못 쓰는 브라우저(개인 정보 보호 모드 등)에서도 이 화면이 떠 있는 동안은 기억한다
+let failedInMemory = false;
 
 /** .env의 VITE_AUTH_MODE → 'popup'(항상 로그인 창) | 'auto'(기기에 따라) */
 export function authModeFromEnv(value) {
@@ -42,20 +44,37 @@ function store() {
 
 export const redirectMarks = {
   setPending() {
-    store()?.setItem(PENDING_KEY, '1');
+    try {
+      store()?.setItem(PENDING_KEY, '1');
+    } catch {
+      // 저장소가 가득 찼거나 막혔으면 표시 없이 진행 (돌아와서 오류면 그래도 안내한다)
+    }
   },
   takePending() {
-    const s = store();
-    const v = s?.getItem(PENDING_KEY) === '1';
-    s?.removeItem(PENDING_KEY);
-    return v;
+    try {
+      const s = store();
+      const v = s?.getItem(PENDING_KEY) === '1';
+      s?.removeItem(PENDING_KEY);
+      return v;
+    } catch {
+      return false;
+    }
   },
   setFailed(on) {
+    failedInMemory = !!on;
     const s = store();
-    if (on) s?.setItem(FAILED_KEY, '1');
-    else s?.removeItem(FAILED_KEY);
+    try {
+      if (on) s?.setItem(FAILED_KEY, '1');
+      else s?.removeItem(FAILED_KEY);
+    } catch {
+      // 메모리 값(failedInMemory)으로 충분하다
+    }
   },
   failed() {
-    return store()?.getItem(FAILED_KEY) === '1';
+    try {
+      return failedInMemory || store()?.getItem(FAILED_KEY) === '1';
+    } catch {
+      return failedInMemory;
+    }
   },
 };

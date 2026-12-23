@@ -9,6 +9,10 @@
       "destination": "https://YOUR_PROJECT_ID.firebaseapp.com/__/auth/:path*"
     },
     {
+      "source": "/__/firebase/:path*",
+      "destination": "https://YOUR_PROJECT_ID.firebaseapp.com/__/firebase/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

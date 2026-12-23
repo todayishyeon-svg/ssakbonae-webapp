@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authModeFromEnv, chooseSignInMode, redirectOutcome } from './authMode.js';
+import { authModeFromEnv, chooseSignInMode, redirectMarks, redirectOutcome } from './authMode.js';
 
 const phone = { touch: true, mobileUa: true, canRedirect: true, redirectFailed: false };
 
@@ -41,5 +41,15 @@ describe('redirectOutcome', () => {
   it('getRedirectResult 오류면 failed', () => {
     expect(redirectOutcome({ pending: true, error: { code: 'auth/network-request-failed' }, hasUser: false })).toBe('failed');
     expect(redirectOutcome({ pending: false, error: { code: 'auth/internal-error' }, hasUser: false })).toBe('failed');
+  });
+});
+
+describe('redirectMarks', () => {
+  it('sessionStorage를 못 써도 실패 표시를 메모리에 기억한다', () => {
+    expect(redirectMarks.takePending()).toBe(false);
+    redirectMarks.setFailed(true);
+    expect(redirectMarks.failed()).toBe(true);
+    redirectMarks.setFailed(false);
+    expect(redirectMarks.failed()).toBe(false);
   });
 });

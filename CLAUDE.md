@@ -55,7 +55,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `components/OfflineBanner.jsx`(`AppLayout`에 있음): 끊기면 맨 위에 고정 띠를 띄운다. 띠 높이는 `--offline-h`로 알려 머리글을 아래로 민다.
 - **로그인:** Google 로그인(Firebase Auth)이 된다.
   - `app/AuthProvider.jsx`: `useAuth()` → `{user:{uid,name,email,photoURL}, loading, signIn(mode), signOut, authError, setup, retrySetup}`. 로그인 화면은 `preferredSignInMode()`를 쓴다: 터치 휴대폰·태블릿이고 앱 주소가 `authDomain`과 같을 때(`canUseRedirect()`)만 redirect, 그 밖(PC, localhost 개발 서버 등)은 popup. 팝업이 막히면 redirect가 되는 주소에서만 redirect로 다시 한다.
-  - 로그인 안전장치(`lib/authMode.js`): `VITE_AUTH_MODE=popup`이면 모든 기기에서 popup. redirect 전에 sessionStorage에 표시를 남기고, 돌아와서 `getRedirectResult`가 오류이거나 user가 없으면 그 탭은 다음부터 popup으로 하고 로그인 화면에 "로그인이 끝나지 않았어요"(`redirectFallback`)를 보여 준다. 팝업은 사용자가 눌러야 열리므로 자동으로 띄우지 않는다.
+  - 로그인 안전장치(`lib/authMode.js`): `VITE_AUTH_MODE=popup`이면 모든 기기에서 popup. redirect 전에 sessionStorage에 표시를 남기고, 돌아와서 `getRedirectResult`가 오류이거나 user가 없으면 그 탭은 다음부터 popup으로 하고 로그인 화면에 "로그인이 끝나지 않았어요"(`redirectFallback`)를 보여 준다. 팝업은 사용자가 눌러야 열리므로 자동으로 띄우지 않는다. sessionStorage가 막히면 실패 표시는 메모리에 둔다.
   - `app/ProtectedRoute.jsx`: 로그인 전이면 `/login?next=원래주소`로 보낸다.
   - 로그인 풀림: 이 탭에서 [로그아웃]을 누르지 않았는데 user가 null이 되면(다른 탭 로그아웃, 토큰 갱신 실패) `useAuth().sessionExpired`가 켜지고, 로그인 화면(`SessionExpiredNotice`)이 "로그인이 풀렸어요"를 보여 준다. 다시 로그인하면 꺼진다. `GuestOnly`는 로그인한 채 `/login`에 오면 `next`(없으면 `/`)로 보낸다.
   - 로그인하면 `data/userSetup.js`의 `ensureUserSetup()`이 `users/{uid}`가 없을 때만 writeBatch 한 번으로 문서·등급 2개(`g-basic` 일반회원 isDefault, `g-regular` 정회원)·택배사 5곳(`cr-cj` 등, CJ isDefault)을 만든다. 15초 안에 끝나지 않거나 실패하면 오류 화면과 [다시 시도]를 보여 준다.
@@ -168,7 +168,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `firebase deploy --only firestore:rules,firestore:indexes`를 먼저 하고, `npm run build`, `firebase deploy --only hosting` 순서로 한다. 체크리스트와 명령은 `README.md` "6. 배포".
 - 자동 배포: `.github/workflows/deploy.yml`(main push·손으로 실행). 비밀값 검사 → `npm ci` → `npm test` → `npm run test:rules`(Java 21) → `npm run build` → `google-github-actions/auth`(Secret `FIREBASE_SERVICE_ACCOUNT`) → 규칙·색인 → 호스팅. 프로젝트는 `--project $VITE_FIREBASE_PROJECT_ID`로 고른다. `VITE_FIREBASE_*` 6개도 Secrets에서만 읽는다.
 - Authentication의 승인된 도메인에 배포 주소를 추가한다.
-- Vercel(README "7. Vercel 배포"): `app/vercel.json`(Root Directory `app`). rewrite 순서는 `/__/auth/:path*` → `https://YOUR_PROJECT_ID.firebaseapp.com/__/auth/:path*`(사용자가 프로젝트 ID로 바꿈), 그다음 모든 주소 → `/index.html`. Vercel에서는 `VITE_FIREBASE_AUTH_DOMAIN`을 Vercel 도메인으로 넣는다(코드 변경 없음). 규칙·색인은 `npm run deploy:rules`로 따로. GitHub Actions는 저장소 Variable `DEPLOY_TARGET=vercel`이면 Firebase Hosting 배포만 건너뛴다.
+- Vercel(README "7. Vercel 배포"): `app/vercel.json`(Root Directory `app`). rewrite 순서는 `/__/auth/:path*`·`/__/firebase/:path*`(로그인 도우미가 읽는 init.json) → `https://YOUR_PROJECT_ID.firebaseapp.com/…`(두 곳, 사용자가 프로젝트 ID로 바꿈), 그다음 모든 주소 → `/index.html`. Vercel에서는 `VITE_FIREBASE_AUTH_DOMAIN`을 Vercel 도메인으로 넣는다(코드 변경 없음). 규칙·색인은 `npm run deploy:rules`로 따로. GitHub Actions는 저장소 Variable `DEPLOY_TARGET=vercel`이면 Firebase Hosting 배포만 건너뛴다.
 
 ## 열린 질문 (PRD §8-5)
 

@@ -153,20 +153,20 @@ Vercel 설정은 `app/vercel.json`에 있어요. Firebase Hosting 설정(`fireba
 
 - Vercel은 `app/` 폴더를 프로젝트로 보고 `npm run build`로 만든 `dist/`를 올려요.
 - 주소 규칙은 순서가 중요해요.
-  1. `/__/auth/…`(Google 로그인 도우미)는 Firebase(`프로젝트ID.firebaseapp.com`)로 넘겨요. 그래서 Vercel 주소에서도 휴대폰 로그인이 같은 주소 안에서 끝나요.
+  1. `/__/auth/…`(Google 로그인 도우미)와 도우미가 함께 읽는 `/__/firebase/…`(설정 파일)는 Firebase(`프로젝트ID.firebaseapp.com`)로 넘겨요. 그래서 Vercel 주소에서도 휴대폰 로그인이 같은 주소 안에서 끝나요.
   2. 나머지 주소는 모두 `index.html`로 보내요. 그래서 `/orders/new`에서 새로고침해도 404가 나지 않아요.
 - 캐시: `assets/`와 `workbox-*.js`는 1년, `index.html`·`sw.js`·`manifest.webmanifest`는 매번 새로 확인해요. 화면 주소는 Vercel 기본값(매번 확인)을 따라요.
 
 ### vercel.json의 프로젝트 ID 바꾸기
 
-`app/vercel.json`에 `YOUR_PROJECT_ID`라고 적힌 자리가 하나 있어요. 이 자리를 `app/.env`의 `VITE_FIREBASE_PROJECT_ID` 값으로 바꿔요. 프로젝트 ID는 비밀값이 아니라서 파일에 적어 git에 올려도 돼요.
+`app/vercel.json`에 `YOUR_PROJECT_ID`라고 적힌 자리가 두 곳 있어요(`/__/auth`, `/__/firebase`). 두 곳 모두 `app/.env`의 `VITE_FIREBASE_PROJECT_ID` 값으로 바꿔요. 프로젝트 ID는 비밀값이 아니라서 파일에 적어 git에 올려도 돼요.
 
 ```text
 바꾸기 전: "destination": "https://YOUR_PROJECT_ID.firebaseapp.com/__/auth/:path*"
 바꾼 뒤:   "destination": "https://ssakbonae-webapp.firebaseapp.com/__/auth/:path*"
 ```
 
-메모장이나 VS Code로 `app/vercel.json`을 열어 `YOUR_PROJECT_ID`를 찾아 바꾸고 저장해요. 바꾸지 않으면 Vercel 주소에서 Google 로그인이 되지 않아요.
+메모장이나 VS Code로 `app/vercel.json`을 열어 `YOUR_PROJECT_ID`를 모두 바꾸기(Ctrl+H)로 바꾸고 저장해요. 바꾸지 않으면 Vercel 주소에서 Google 로그인이 되지 않아요.
 
 ### Vercel 배포 체크리스트
 
