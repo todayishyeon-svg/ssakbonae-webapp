@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes",
     "firebase:use": "node scripts/write-firebaserc.mjs",
     "test:rules": "firebase emulators:exec --config ../firebase.json --only firestore --project demo-ssakbonae \"vitest run tests --no-file-parallelism\""
   },

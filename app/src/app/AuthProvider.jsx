@@ -18,6 +18,10 @@ import { auth, googleProvider } from '../firebase.js';
 import { ensureUserSetup } from '../data/userSetup.js';
 import { isSilentAuthError } from '../lib/firebaseErrors.js';
 import { AUTH_LOST_EVENT } from '../lib/authLost.js';
+import { authModeFromEnv, chooseSignInMode, redirectMarks, redirectOutcome } from '../lib/authMode.js';
+
+/** VITE_AUTH_MODE=popup 이면 모든 기기에서 로그인 창만 쓴다 (.env.example) */
+const ENV_AUTH_MODE = authModeFromEnv(import.meta.env.VITE_AUTH_MODE);
 
 
 /**
@@ -29,12 +33,19 @@ export function canUseRedirect() {
   return !!auth && typeof window !== 'undefined' && auth.config?.authDomain === window.location.host;
 }
 
-/** 휴대폰·태블릿(손가락 터치 기기) + redirect를 쓸 수 있을 때만 'redirect', 그 밖은 'popup' (PRD 7-3) */
+/**
+ * 휴대폰·태블릿(손가락 터치 기기) + redirect를 쓸 수 있을 때만 'redirect', 그 밖은 'popup' (PRD 7-3).
+ * VITE_AUTH_MODE=popup 이거나 이 탭에서 redirect 로그인이 한 번 실패했으면 늘 'popup' (lib/authMode.js)
+ */
 export function preferredSignInMode() {
   if (typeof window === 'undefined') return 'popup';
-  const touch = window.matchMedia?.('(pointer: coarse)').matches;
-  const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
-  return touch && mobileUa && canUseRedirect() ? 'redirect' : 'popup';
+  return chooseSignInMode({
+    envMode: ENV_AUTH_MODE,
+    redirectFailed: redirectMarks.failed(),
+    touch: !!window.matchMedia?.('(pointer: coarse)').matches,
+    mobileUa: /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''),
+    canRedirect: canUseRedirect(),
+  });
 }
 
 const Ctx = createContext(null);
@@ -49,14 +60,30 @@ export function AuthProvider({ children }) {
   const [signedOutByUser, setSignedOutByUser] = useState(false);
   // 직접 로그아웃하지 않았는데 로그인이 풀렸다 → 로그인 화면에 안내
   const [sessionExpired, setSessionExpired] = useState(false);
+  // redirect 로그인이 실패했거나 다녀왔는데도 로그인이 안 됐다 → 로그인 화면이 "한 번 더 누르면 작은 창으로" 안내
+  const [redirectFallback, setRedirectFallback] = useState(false);
   const hadUser = useRef(false); // 이 탭에서 한 번이라도 로그인한 채였는지
   const localSignOut = useRef(false); // 이 탭에서 [로그아웃]을 눌렀는지 (콜백 안에서 최신 값을 보려고 ref)
 
   useEffect(() => {
-    // redirect 로그인에서 돌아왔을 때 실패했으면 로그인 화면이 알려 준다
-    getRedirectResult(auth).catch((e) => {
-      if (!isSilentAuthError(e)) setAuthError(e);
-    });
+    // redirect 로그인에서 돌아왔을 때: 오류이거나 로그인이 안 돼 있으면 다음부터 popup으로 (안전장치)
+    const pending = redirectMarks.takePending();
+    const settle = (error, hasUser) => {
+      const outcome = redirectOutcome({ pending, error, hasUser });
+      if (outcome === 'failed') {
+        redirectMarks.setFailed(true);
+        setRedirectFallback(true);
+      } else if (outcome === 'ok') {
+        redirectMarks.setFailed(false);
+      }
+    };
+    getRedirectResult(auth).then(
+      (res) => settle(null, !!(res?.user || auth.currentUser)),
+      (e) => {
+        settle(e, false);
+        if (!isSilentAuthError(e)) setAuthError(e);
+      },
+    );
     return onAuthStateChanged(auth, (u) => {
       if (u) {
         hadUser.current = true;
@@ -114,12 +141,21 @@ export function AuthProvider({ children }) {
 
   /** mode: 'popup'(PC) | 'redirect'(모바일·태블릿). 팝업이 막히면 redirect로 다시 한다 */
   const signIn = useCallback(async (mode) => {
-    if (mode === 'redirect') return signInWithRedirect(auth, googleProvider);
+    if (mode === 'redirect') {
+      redirectMarks.setPending(); // 돌아와서 성공·실패를 판단하려고 표시
+      return signInWithRedirect(auth, googleProvider);
+    }
     try {
-      return await signInWithPopup(auth, googleProvider);
+      const cred = await signInWithPopup(auth, googleProvider);
+      setRedirectFallback(false);
+      return cred;
     } catch (e) {
       // 팝업이 막혔을 때 redirect로 다시 하는 것도 redirect가 되는 주소에서만 (아니면 팝업 차단을 풀라고 안내)
-      if (e?.code === 'auth/popup-blocked' && canUseRedirect()) return signInWithRedirect(auth, googleProvider);
+      // (redirect가 이미 한 번 실패한 탭이면 다시 redirect로 가지 않는다)
+      if (e?.code === 'auth/popup-blocked' && canUseRedirect() && !redirectMarks.failed() && ENV_AUTH_MODE !== 'popup') {
+        redirectMarks.setPending();
+        return signInWithRedirect(auth, googleProvider);
+      }
       throw e;
     }
   }, []);
@@ -140,6 +176,7 @@ export function AuthProvider({ children }) {
   const clearAuthError = useCallback(() => setAuthError(null), []);
   const clearSignedOut = useCallback(() => setSignedOutByUser(false), []);
   const clearSessionExpired = useCallback(() => setSessionExpired(false), []);
+  const clearRedirectFallback = useCallback(() => setRedirectFallback(false), []);
 
   const user = useMemo(
     () => (fbUser ? { uid: fbUser.uid, name: fbUser.displayName || '', email: fbUser.email || '', photoURL: fbUser.photoURL || '' } : null),
@@ -147,8 +184,8 @@ export function AuthProvider({ children }) {
   );
 
   const value = useMemo(
-    () => ({ user, loading, signIn, signOut, signedOutByUser, clearSignedOut, sessionExpired, clearSessionExpired, authError, clearAuthError, setup, retrySetup }),
-    [user, loading, signIn, signOut, signedOutByUser, clearSignedOut, sessionExpired, clearSessionExpired, authError, clearAuthError, setup, retrySetup],
+    () => ({ user, loading, signIn, signOut, signedOutByUser, clearSignedOut, sessionExpired, clearSessionExpired, redirectFallback, clearRedirectFallback, authError, clearAuthError, setup, retrySetup }),
+    [user, loading, signIn, signOut, signedOutByUser, clearSignedOut, sessionExpired, clearSessionExpired, redirectFallback, clearRedirectFallback, authError, clearAuthError, setup, retrySetup],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

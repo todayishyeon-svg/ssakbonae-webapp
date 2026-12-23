@@ -56,9 +56,12 @@ npm run dev
 | `npm run preview` | 만든 배포용 파일을 미리 열어 봐요 (http://localhost:4173) |
 | `npm test` | 단위 테스트를 돌려요 |
 | `npm run test:rules` | Firestore 에뮬레이터로 보안 규칙을 시험해요 (Java 21 필요, 끝나면 `app/firestore-debug.log`는 지워도 돼요) |
+| `npm run deploy:rules` | Firestore 보안 규칙·색인만 배포해요 (Vercel로 화면을 올릴 때 규칙이 바뀌면 따로 실행) |
 | `npm run firebase:use` | `.env`의 프로젝트 ID로 저장소 맨 위에 `.firebaserc`를 만들어요 |
 
 ## 6. 배포 (Firebase Hosting)
+
+화면은 Firebase Hosting(이 절)이나 Vercel([7. Vercel 배포](#7-vercel-배포)) 중 하나에 올려요. 어느 쪽이든 Firestore 보안 규칙·색인은 Firebase에 배포해야 해요.
 
 배포 설정은 저장소 맨 위의 `firebase.json`에 있어요.
 
@@ -143,6 +146,78 @@ npm run firebase:use     # .env의 VITE_FIREBASE_PROJECT_ID를 읽어 ../.fireba
 8. **배포 뒤 확인**
    - 배포 주소를 휴대폰 크롬·사파리로 열어 Google 로그인 → 주문 등록 → 새로고침을 해 봐요.
    - 다른 Google 계정으로 로그인하면 내 데이터가 보이지 않아야 해요.
+
+## 7. Vercel 배포
+
+Vercel 설정은 `app/vercel.json`에 있어요. Firebase Hosting 설정(`firebase.json`)은 그대로 두었으니 둘 중 하나를 골라 쓰면 돼요.
+
+- Vercel은 `app/` 폴더를 프로젝트로 보고 `npm run build`로 만든 `dist/`를 올려요.
+- 주소 규칙은 순서가 중요해요.
+  1. `/__/auth/…`(Google 로그인 도우미)는 Firebase(`프로젝트ID.firebaseapp.com`)로 넘겨요. 그래서 Vercel 주소에서도 휴대폰 로그인이 같은 주소 안에서 끝나요.
+  2. 나머지 주소는 모두 `index.html`로 보내요. 그래서 `/orders/new`에서 새로고침해도 404가 나지 않아요.
+- 캐시: `assets/`와 `workbox-*.js`는 1년, `index.html`·`sw.js`·`manifest.webmanifest`는 매번 새로 확인해요. 화면 주소는 Vercel 기본값(매번 확인)을 따라요.
+
+### vercel.json의 프로젝트 ID 바꾸기
+
+`app/vercel.json`에 `YOUR_PROJECT_ID`라고 적힌 자리가 하나 있어요. 이 자리를 `app/.env`의 `VITE_FIREBASE_PROJECT_ID` 값으로 바꿔요. 프로젝트 ID는 비밀값이 아니라서 파일에 적어 git에 올려도 돼요.
+
+```text
+바꾸기 전: "destination": "https://YOUR_PROJECT_ID.firebaseapp.com/__/auth/:path*"
+바꾼 뒤:   "destination": "https://ssakbonae-webapp.firebaseapp.com/__/auth/:path*"
+```
+
+메모장이나 VS Code로 `app/vercel.json`을 열어 `YOUR_PROJECT_ID`를 찾아 바꾸고 저장해요. 바꾸지 않으면 Vercel 주소에서 Google 로그인이 되지 않아요.
+
+### Vercel 배포 체크리스트
+
+위에서부터 차례로 해요. "Vercel 도메인"은 Vercel이 정해 주는 Production 주소예요(예: `ssakbonae.vercel.app`).
+
+1. **vercel.json 프로젝트 ID 바꾸고 커밋하기**
+   - 위 "vercel.json의 프로젝트 ID 바꾸기"대로 바꾼 뒤 GitHub에 push해요.
+2. **규칙·색인 먼저 배포하기**
+   - Vercel은 Firestore 보안 규칙과 색인을 배포하지 않아요.
+   - `app/` 폴더에서 아래를 실행해요. 처음이면 `npx firebase login`과 `npm run firebase:use`를 먼저 해요(6번 체크리스트 1·2).
+     ```bash
+     npm run deploy:rules
+     ```
+   - 나중에 `firestore.rules`나 `firestore.indexes.json`을 고치면 이 명령을 다시 실행해야 해요.
+3. **Vercel에서 GitHub 저장소 가져오기**
+   - [vercel.com](https://vercel.com) > Add New… > Project에서 이 GitHub 저장소를 Import해요.
+   - **Framework Preset은 Vite**, **Root Directory는 `app`**으로 골라요. Build Command와 Output Directory는 `vercel.json`이 정하니 그대로 둬요.
+4. **환경변수 넣기**
+   - Vercel 프로젝트 > Settings > Environment Variables에 `VITE_FIREBASE_*` 6개를 넣어요.
+   - 값은 `app/.env`와 같아요. 단 **`VITE_FIREBASE_AUTH_DOMAIN`만 Vercel 도메인**(예: `ssakbonae.vercel.app`, `https://` 없이)으로 넣어요.
+   - Environments는 **Production과 Preview 모두** 체크해요.
+   - 휴대폰에서도 작은 로그인 창만 쓰고 싶으면 `VITE_AUTH_MODE` = `popup`도 넣어요(선택).
+   - 환경변수를 바꾼 뒤에는 Deployments > 맨 위 배포 > Redeploy를 해야 적용돼요. 빌드할 때 값이 화면 파일에 들어가기 때문이에요.
+5. **Firebase 승인된 도메인 추가**
+   - Firebase 콘솔 > Authentication > 설정 > 승인된 도메인 > 도메인 추가에 Vercel 도메인을 넣어요.
+   - 없으면 "승인되지 않은 도메인" 오류로 로그인이 막혀요.
+6. **Google Cloud 리디렉션 URI 추가**
+   - [Google Cloud 콘솔](https://console.cloud.google.com)에서 같은 프로젝트를 고른 뒤 API 및 서비스 > 사용자 인증 정보로 가요.
+   - OAuth 2.0 클라이언트 ID 중 "Web client (auto created by Google Service)"(Firebase가 자동으로 만든 웹 클라이언트)를 눌러요.
+   - **승인된 리디렉션 URI**에 `https://<Vercel 도메인>/__/auth/handler`(예: `https://ssakbonae.vercel.app/__/auth/handler`)를 추가하고 저장해요.
+   - 저장 뒤 적용까지 몇 분 걸릴 수 있어요.
+7. **로그인 시험은 Production 주소에서**
+   - Preview(미리보기) 주소는 배포할 때마다 바뀌어요. 그래서 승인된 도메인과 리디렉션 URI에 없어 Google 로그인이 막힐 수 있어요.
+   - 로그인 시험은 늘 Production 주소(Vercel 도메인)에서 해요.
+   - 휴대폰 크롬·사파리에서 로그인 → 주문 등록 → 새로고침을 해 보고, `/orders/new`에서 새로고침해도 화면이 뜨는지 봐요.
+8. **도메인을 따로 연결했다면 세 곳 다시 맞추기**
+   - Vercel > Settings > Domains에서 내 도메인(예: `ssakbonae.kr`)을 연결했다면, 아래 세 곳을 새 도메인으로 다시 맞춰요.
+     1. Vercel 환경변수 `VITE_FIREBASE_AUTH_DOMAIN`을 새 도메인으로 바꾸고 Redeploy
+     2. Firebase 승인된 도메인에 새 도메인 추가
+     3. Google Cloud 리디렉션 URI에 `https://새 도메인/__/auth/handler` 추가
+9. **GitHub Actions와 함께 쓸 때**
+   - GitHub 저장소 > Settings > Secrets and variables > Actions > Variables 탭에서 `DEPLOY_TARGET` = `vercel`을 만들어요.
+   - 그러면 `main`에 push할 때 GitHub Actions는 테스트·규칙 시험·규칙·색인 배포만 하고, Firebase Hosting 배포는 건너뛰어요. 화면은 Vercel이 배포해요.
+   - GitHub Secrets(6번 체크리스트 6)는 그대로 필요해요. 빌드 확인과 규칙 배포에 써요.
+
+### 로그인 안전장치
+
+- 휴대폰에서 페이지 이동(redirect)으로 로그인했는데 오류가 났거나, 돌아왔는데도 로그인이 안 돼 있으면 "로그인이 끝나지 않았어요" 안내가 떠요.
+- 그때부터 그 탭에서는 작은 로그인 창(popup)으로 로그인해요.
+- 브라우저는 사람이 누르지 않은 창을 막기 때문에, 창을 자동으로 띄우지 않고 버튼을 한 번 더 누를 때 띄워요.
+- `VITE_AUTH_MODE=popup`이면 처음부터 모든 기기에서 작은 창으로 로그인해요.
 
 ## 지금 상태
 

@@ -88,10 +88,26 @@ function SessionExpiredNotice() {
   );
 }
 
+/** redirect 로그인이 실패했거나 다녀왔는데도 로그인이 안 됐을 때: 다음 누름은 작은 창(popup)으로 한다 */
+function RedirectFallbackNotice() {
+  const { redirectFallback } = useAuth();
+  if (!redirectFallback) return null;
+  return (
+    <div className="inapp" role="alert">
+      <p className="inapp-t">
+        <Icon name="info" size={24} />
+        로그인이 끝나지 않았어요
+      </p>
+      <p>Google 로그인 화면에서 돌아왔지만 로그인이 되지 않았어요. 아래 버튼을 한 번 더 누르면 작은 로그인 창으로 다시 해요. 창이 안 뜨면 브라우저의 팝업 차단을 풀어 주세요.</p>
+    </div>
+  );
+}
+
 function LoginAction() {
   return (
     <>
       <SessionExpiredNotice />
+      <RedirectFallbackNotice />
       {isInAppBrowser() ? <InAppGuide /> : <GoogleButton />}
     </>
   );
