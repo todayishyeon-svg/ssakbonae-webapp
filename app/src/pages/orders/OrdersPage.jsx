@@ -11,7 +11,7 @@ import { useOrderList } from '../../features/orders/useOrderList.js';
 import { useOrderActions } from '../../features/orders/orderActions.js';
 import { AddressCheck, CloneButton, DateChips, OrderCard, OrderDetail, OrderMissing, OrdersEmpty, OrdersNoMatch, SourceTag, StatusTabs } from './OrderParts.jsx';
 import { shortDate, won } from '../../lib/format.js';
-import { isShipped, orderSummary, payerOf } from '../../lib/orders.js';
+import { feeText, isShipped, orderSummary, payerOf } from '../../lib/orders.js';
 import { phoneFmt } from '../../lib/phone.js';
 
 function useSelection(list) {
@@ -338,7 +338,10 @@ function DesktopOrders({ id }) {
                       <td style={{ maxWidth: 220 }}>
                         <span className="ellipsis">{orderSummary(x)}</span>
                       </td>
-                      <td className="r num" style={{ fontWeight: 800, whiteSpace: 'nowrap' }}>{won(x.totalAmount)}원</td>
+                      <td className="r num" style={{ fontWeight: 800, whiteSpace: 'nowrap' }}>
+                        {won(x.totalAmount)}원
+                        <span className="cell-fee">{feeText(x.shippingFee)}</span>
+                      </td>
                       <td onClick={(e) => e.stopPropagation()}>
                         <div className="cell-2" style={{ gap: 4 }}>
                           <PayToggle on={x.paid} sm onClick={() => act.togglePay(x)} />

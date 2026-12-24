@@ -3,6 +3,17 @@ import { digits, formatPhone, makeSearchText, won } from './format.js';
 export function goodsAmount(items) {
   return items.reduce((a, x) => a + x.price * x.qty, 0);
 }
+/** 배송비 칸 값(빈칸·쉼표 포함) → 0 이상 정수. 빈칸은 0 = 무료배송 */
+export function feeValue(v) {
+  return Math.max(0, Number(String(v ?? '').replace(/[^0-9]/g, '')) || 0);
+}
+
+/** 목록·상세·복제 카드의 배송비 글: 0원이면 "무료배송", 아니면 "배송비 4,000원" */
+export function feeText(fee) {
+  const n = feeValue(fee);
+  return n ? `배송비 ${n.toLocaleString('ko-KR')}원` : '무료배송';
+}
+
 export function calcTotal(items, shippingFee) {
   return goodsAmount(items) + (Number(shippingFee) || 0);
 }
@@ -102,7 +113,7 @@ export function validateOrderForm(f) {
 export function toOrderDoc(f, customerId) {
   const same = f.sameAsBuyer;
   const items = f.items.map((it) => ({ productId: it.productId || '', name: it.name, spec: it.spec || '', price: Math.max(0, Math.round(Number(it.price) || 0)), qty: Math.max(1, Math.round(Number(it.qty) || 1)) }));
-  const shippingFee = Math.max(0, Number(digits(f.shippingFee)) || 0);
+  const shippingFee = feeValue(f.shippingFee);
   const doc = {
     customerId: customerId || '',
     buyerName: f.buyerName.trim(),

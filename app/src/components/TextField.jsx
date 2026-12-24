@@ -24,7 +24,7 @@ export function Field({ label, required, optional, error, hint, htmlFor, childre
 }
 
 /** 글자 입력칸. 숫자는 inputMode="numeric"으로 숫자 키패드를 띄운다 */
-export default function TextField({ id: givenId, label, required, optional, error, hint, value, onChange, inputMode, type = 'text', placeholder, maxLength, autoComplete = 'off', suffix, ...rest }) {
+export default function TextField({ id: givenId, label, required, optional, error, hint, value, onChange, inputMode, type = 'text', placeholder, maxLength, autoComplete = 'off', suffix, extra, ...rest }) {
   const genId = useId();
   const id = givenId || genId;
   const input = (
@@ -43,7 +43,7 @@ export default function TextField({ id: givenId, label, required, optional, erro
     />
   );
   return (
-    <Field label={label} required={required} optional={optional} error={error} hint={hint} htmlFor={id}>
+    <Field label={label} required={required} optional={optional} error={error} hint={hint} htmlFor={id} extra={extra}>
       {suffix ? (
         <div className="suffix">
           {input}

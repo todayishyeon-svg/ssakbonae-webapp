@@ -189,7 +189,7 @@ function CloneFields({ src }) {
       </ul>
       <p className="src-line">
         <span className="sub">배송비</span>
-        <span className="num" style={{ fontWeight: 700 }}>{draft.shippingFee ? `${won(draft.shippingFee)}원` : '무료'}</span>
+        <span className="num" style={{ fontWeight: 700 }}>{draft.shippingFee ? `${won(draft.shippingFee)}원` : '무료배송'}</span>
       </p>
       <p className="src-total">
         <span style={{ fontWeight: 700 }}>총금액</span>

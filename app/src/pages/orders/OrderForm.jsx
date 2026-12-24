@@ -14,7 +14,7 @@ import { useFeedback } from '../../components/Feedback.jsx';
 import { useFirestoreAction } from '../../lib/useFirestoreAction.js';
 import { useBreakpoint } from '../../lib/useBreakpoint.js';
 import { digits, josa, moneyInput, todayKST, won } from '../../lib/format.js';
-import { fullAddress, goodsAmount, PAYER_MAX, toOrderDoc, validateOrderForm } from '../../lib/orders.js';
+import { feeValue, fullAddress, goodsAmount, PAYER_MAX, toOrderDoc, validateOrderForm } from '../../lib/orders.js';
 import { findDuplicatePhone, toCustomerDoc } from '../../lib/customers.js';
 import { sortProducts } from '../../lib/products.js';
 import { phoneFmt } from '../../lib/phone.js';
@@ -27,7 +27,7 @@ function emptyForm(settings) {
     receiverName: '', receiverPhone: '', receiverZip: '', receiverAddress: '', receiverAddressDetail: '',
     deliveryMemo: '',
     items: [],
-    shippingFee: won(settings.defaultShippingFee ?? 4000),
+    shippingFee: won(settings.defaultShippingFee ?? 0), // 기본 0원 = 무료배송
     orderDate: todayKST(),
     payerName: '', payerEdited: false,
     paid: false,
@@ -151,7 +151,7 @@ function OrderFields({ editing, copyFrom, title }) {
 
   const known = f.customerId || findDuplicatePhone(customers, f.buyerPhone);
   const goods = goodsAmount(f.items);
-  const fee = Number(digits(f.shippingFee)) || 0;
+  const fee = feeValue(f.shippingFee);
   const hasBuyerAddr = !!(f.buyerZip && f.buyerAddress);
   // 요약(주소 한 줄 + [주소 바꾸기])은 고른 고객의 주소가 상세주소까지 다 있을 때만. 이 화면에서 주소를 고치기 시작하면
   // 칸을 계속 보여 준다 (검색 직후 칸이 사라지면 상세주소를 못 넣고, 키보드 포커스도 잃는다)
@@ -354,7 +354,16 @@ function OrderFields({ editing, copyFrom, title }) {
   const money = (
     <Section n="4" title="금액 · 입금">
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        <TextField label="배송비" inputMode="numeric" suffix="원" value={f.shippingFee} onChange={(v) => up({ shippingFee: moneyInput(v) || '0' })} />
+        <TextField
+          label="배송비"
+          inputMode="numeric"
+          pattern="[0-9,]*"
+          suffix="원"
+          value={f.shippingFee}
+          onChange={(v) => up({ shippingFee: moneyInput(v) })}
+          extra={fee === 0 ? <span className="free-ship">무료배송</span> : null}
+          hint={fee === 0 ? '배송비를 받는 주문만 적어요. 비워 두면 0원이에요.' : undefined}
+        />
         <TextField label="주문날짜" type="date" className="in num" value={f.orderDate} onChange={(v) => up({ orderDate: v })} error={errors.orderDate} />
       </div>
       <div className="field">
@@ -381,7 +390,7 @@ function OrderFields({ editing, copyFrom, title }) {
       </p>
       <p className="sub small" style={{ display: 'flex', justifyContent: 'space-between' }}>
         <span>배송비</span>
-        <span className="num" style={{ fontWeight: 700 }}>{won(fee)}원</span>
+        <span className="num" style={{ fontWeight: 700 }}>{fee ? `${won(fee)}원` : '무료배송'}</span>
       </p>
       <div className="total" aria-live="polite">
         <span className="k">총금액</span>

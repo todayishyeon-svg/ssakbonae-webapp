@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { courierOptions, customerDeltas, lastOrderDateAfter, needsAddressCheck, toOrderDoc, validateOrderForm } from './orders.js';
+import { courierOptions, customerDeltas, feeText, feeValue, lastOrderDateAfter, needsAddressCheck, toOrderDoc, validateOrderForm } from './orders.js';
 import { orderRangeQuery } from '../features/orders/useOrderList.js';
 
 const form = (patch = {}) => ({
@@ -52,5 +52,31 @@ describe('주문 저장', () => {
     expect(courierOptions(cs, 'c').map((c) => c.id)).toEqual(['b', 'a', 'c']);
     expect(orderRangeQuery('2026-12-01', '2026-12-31')).toEqual({ col: 'orders', where: [['orderDate', '>=', '2026-12-01'], ['orderDate', '<=', '2026-12-31']], orderBy: [['orderDate', 'desc']] });
     expect(orderRangeQuery('0000-00-00', '9999-12-31').where).toEqual([]);
+  });
+});
+
+
+
+describe('배송비', () => {
+  it('빈칸·0은 0원(무료배송), 쉼표는 빼고 0 이상 정수', () => {
+    expect(feeValue('')).toBe(0);
+    expect(feeValue(undefined)).toBe(0);
+    expect(feeValue('4,000')).toBe(4000);
+    expect(feeValue(3500)).toBe(3500);
+    expect(feeValue('-300')).toBe(300);
+  });
+  it('0원이면 무료배송, 아니면 배송비 4,000원', () => {
+    expect(feeText(0)).toBe('무료배송');
+    expect(feeText(undefined)).toBe('무료배송');
+    expect(feeText(4000)).toBe('배송비 4,000원');
+  });
+  it('빈칸으로 저장하면 배송비 0, 총금액 = 상품 합계', () => {
+    const d = toOrderDoc(form({ shippingFee: '' }), 'c1');
+    expect(d).toMatchObject({ shippingFee: 0, totalAmount: 60000 });
+  });
+  it('수정에서 배송비를 바꾸면 고객 누적액은 차이만큼', () => {
+    const before = [{ customerId: 'c1', totalAmount: 64000 }];
+    const after = [{ customerId: 'c1', totalAmount: 60000 }];
+    expect(customerDeltas(before, after)).toEqual({ c1: { totalAmount: -4000, orderCount: 0 } });
   });
 });

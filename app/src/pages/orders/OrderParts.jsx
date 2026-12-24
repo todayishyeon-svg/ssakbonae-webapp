@@ -7,7 +7,7 @@ import { useFeedback } from '../../components/Feedback.jsx';
 import { useOrderActions } from '../../features/orders/orderActions.js';
 import { DATE_CHIPS, STATUS_TABS } from '../../features/orders/useOrderList.js';
 import { digits, kDate, shortDate, won } from '../../lib/format.js';
-import { courierOptions, isShipped, needsAddressCheck, orderSummary, payerOf, receiverAddress, sourceLabel } from '../../lib/orders.js';
+import { courierOptions, feeText, isShipped, needsAddressCheck, orderSummary, payerOf, receiverAddress, sourceLabel } from '../../lib/orders.js';
 import { phoneFmt } from '../../lib/phone.js';
 import { fillTemplate, telHref } from '../../lib/sms.js';
 import SmsButton from '../../components/SmsButton.jsx';
@@ -140,6 +140,7 @@ export function OrderCard({ o, selected, onSelect, active, onOpen, compact }) {
               {won(o.totalAmount)}
               <small>원</small>
             </span>
+            <span className="ocard-fee">{feeText(o.shippingFee)}</span>
             <span className="ocard-date">
               {shortDate(o.orderDate)} <SourceTag o={o} /> <AddressCheck o={o} />
             </span>
@@ -206,6 +207,7 @@ export function OrderDetail({ o, onDeleted }) {
           {won(o.totalAmount)}
           <span style={{ fontSize: '1.25rem', marginLeft: 2 }}>원</span>
         </p>
+        <p className="sub" style={{ fontWeight: 700, marginTop: -4 }}>{feeText(o.shippingFee)}</p>
         {/* 글씨를 키워 한 줄에 둘이 안 들어가면 위아래로 */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 9rem), 1fr))', gap: 10 }}>
           <ShipToggle on={isShipped(o)} onClick={() => act.toggleShip(o)} big wide />
@@ -255,7 +257,7 @@ export function OrderDetail({ o, onDeleted }) {
         </ul>
         <dl className="kv">
           <dt>배송비</dt>
-          <dd className="num r">{o.shippingFee ? `${won(o.shippingFee)}원` : '무료'}</dd>
+          <dd className="num r">{o.shippingFee ? `${won(o.shippingFee)}원` : '무료배송'}</dd>
           <dt>입금자명</dt>
           <dd className="r">{payerOf(o)}</dd>
           <dt>주문자 연락처</dt>

@@ -6,7 +6,7 @@ export const DEFAULT_SETTINGS = {
   farm: { name: '', phone: '', addr: '' },
   owner: { name: '' },
   defaultCourierId: 'cr-cj',
-  defaultShippingFee: 4000,
+  defaultShippingFee: 0, // 기본은 무료배송. 배송비를 받는 주문만 주문 화면에서 적는다
   fontScale: 1,
   lastCustomerBackupAt: '',
   cafe24Mapping: {},
