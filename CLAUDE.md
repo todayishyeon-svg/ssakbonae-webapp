@@ -67,7 +67,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - 캐시 헤더는 순서대로 덮어쓴다: `**` no-cache(화면 주소·index.html·sw.js·manifest) → `/assets/**`·`/workbox-*.js` 1년 immutable → png·ico 하루 → `/samples/**` 한 시간.
   - 윈도우의 Hosting 에뮬레이터(superstatic의 glob-slasher가 `/`를 `\`로 바꿈)는 사용자 헤더를 하나도 붙이지 않는다. rewrite는 되니 헤더는 배포 뒤 `curl -I`로 확인한다.
   - `.firebaserc`는 git에 올리지 않는다(`.gitignore`). `app/`에서 `npm run firebase:use`(`scripts/write-firebaserc.mjs`)가 `.env`의 `VITE_FIREBASE_PROJECT_ID`로 만든다.
-  - 규칙 검사: 고객은 이름(빈칸만 X)과 `phoneDigits`, 주문은 `receiverZip` 숫자 5자리·`receiverAddress`·`receiverAddressDetail`(빈칸만 X)·`shipStatus`(unsent|sent)·정수 `totalAmount` ≥ 0. update도 고친 뒤 문서 전체를 검사한다. 앱 검사(`validateOrderForm`, 카페24 `orderProblem`·`REQUIRED_FIELDS`의 receiverZip)도 같게 맞춘다.
+  - 규칙 검사: 고객은 이름(빈칸만 X)과 `phoneDigits`, 주문은 `receiverZip` 숫자 5자리·`receiverAddress`·`receiverAddressDetail`(빈칸만 X)·`shipStatus`(unsent|sent)·정수 `totalAmount` ≥ 0·`shippingFee`(있으면 정수 ≥ 0, 없는 예전 주문은 허용). update도 고친 뒤 문서 전체를 검사한다. 앱 검사(`validateOrderForm`, 카페24 `orderProblem`·`REQUIRED_FIELDS`의 receiverZip)도 같게 맞춘다.
 - **홈 화면에 추가(PWA):** `vite.config.js`의 `VitePWA`(이름·짧은 이름 싹보내, theme #15803D, background #F7F6F1, standalone, registerType 'prompt').
   - 서비스 워커는 앱 파일만 미리 저장한다(`runtimeCaching: []`, googleapis 요청은 캐시하지 않음 — Firestore는 자체 오프라인 저장을 씀). `samples/`는 빼고, 주소창 이동은 `index.html`로. manifest·아이콘이 두 번 들어가지 않게 `includeManifestIcons: false`, globPatterns에 webmanifest 없음(17개).
   - 새 버전: `components/UpdatePrompt.jsx`가 `virtual:pwa-register/react`로 "새 버전이 있어요 [새로고침]" 토스트(`duration: null`, 안 닫힘)를 띄우고 한 시간마다 확인한다. 개발 서버에서는 서비스 워커가 없으니 `npm run build` + `npm run preview`로 확인한다.
@@ -99,7 +99,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `src/lib/stats.test.js`: 기간(월요일·해 넘는 주·월말·윤년·이전 기간), 합계, TOP 10 정렬, 증감 문장
   - `src/lib/products.test.js`: 상품 가격 칸, 검사, 검색, 정렬
   - `src/lib/customerCsv.test.js`: 고객 파일 검사·덮어쓰기·백업, EUC-KR CSV·.xlsx 읽기
-  - `tests/`(`firestore.rules.test.js` 규칙 23개, `repository.test.js`)는 에뮬레이터가 없으면 건너뛴다.
+  - `tests/`(`firestore.rules.test.js` 규칙 24개, `repository.test.js`)는 에뮬레이터가 없으면 건너뛴다.
 - `npm run test:rules`: Firestore 에뮬레이터를 켜서 `tests/`(보안 규칙 + repository.js)를 돌린다. 데모 프로젝트 `demo-ssakbonae`를 쓰고, 두 파일은 차례로 돈다.
   - 개발 의존성: `vite-plugin-pwa`, `sharp`(아이콘 만들기). `firebase-tools@^14`를 쓴다(최신 16은 Java 25 이상이 필요하고, 이 PC는 Java 21이다). 끝나면 `app/firestore-debug.log`가 남으니 지운다.
 

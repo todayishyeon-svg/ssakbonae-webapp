@@ -26,7 +26,9 @@ service cloud.firestore {
         && d.receiverZip is string && d.receiverZip.matches('^[0-9]{5}$')
         && filled(d, 'receiverAddress') && filled(d, 'receiverAddressDetail')
         && d.shipStatus is string && d.shipStatus in ['unsent', 'sent']
-        && d.totalAmount is int && d.totalAmount >= 0;
+        && d.totalAmount is int && d.totalAmount >= 0
+        // 배송비: 0 이상 정수(0원 = 무료배송). 배송비 칸이 없는 예전 주문은 그대로 둔다
+        && (!('shippingFee' in d) || (d.shippingFee is int && d.shippingFee >= 0));
     }
 
     match /users/{uid} {

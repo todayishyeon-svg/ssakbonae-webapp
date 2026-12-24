@@ -148,6 +148,17 @@ describe.skipIf(!hasEmulator)('firestore.rules', () => {
       for (const totalAmount of [-1, -45000, 1000.5, '1000', null]) await assertFails(put({ totalAmount }));
     });
 
+    it('배송비(shippingFee)가 음수이거나 소수이면 거부한다 (0원·정수는 저장, 없는 예전 주문도 저장)', async () => {
+      await assertSucceeds(put({ shippingFee: 0 }));
+      await assertSucceeds(put({ shippingFee: 4000, totalAmount: 49000 }));
+      await assertSucceeds(put({})); // 배송비 칸이 없는 예전 주문
+      for (const shippingFee of [-1, -4000, 0.5, 3500.5, -0.1]) await assertFails(put({ shippingFee }));
+      for (const shippingFee of ['4000', null, true]) await assertFails(put({ shippingFee }));
+      await assertFails(updateDoc(doc(userA(), 'users/userA/orders/x1'), { shippingFee: -4000 }));
+      await assertFails(updateDoc(doc(userA(), 'users/userA/orders/x1'), { shippingFee: 3000.5 }));
+      await assertSucceeds(updateDoc(doc(userA(), 'users/userA/orders/x1'), { shippingFee: 3000 }));
+    });
+
     it('고칠 때도 같은 검사를 한다', async () => {
       await assertSucceeds(updateDoc(doc(userA(), 'users/userA/orders/x1'), { shipStatus: 'sent' }));
       await assertFails(updateDoc(doc(userA(), 'users/userA/orders/x1'), { receiverZip: '123' }));
