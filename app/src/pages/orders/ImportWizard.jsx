@@ -12,7 +12,7 @@ import { useFeedback } from '../../components/Feedback.jsx';
 import { readSheetRows } from '../../lib/spreadsheet.js';
 import { autoMap, FIELD_LABELS, IGNORE, mappingComplete, mappingToSave, missingRequired, orderProblem, rowsToOrders, splitDuplicates } from '../../lib/cafe24Parser.js';
 import { todayKST, won } from '../../lib/format.js';
-import { needsAddressCheck, orderSummary } from '../../lib/orders.js';
+import { feeText, needsAddressCheck, orderSummary } from '../../lib/orders.js';
 import { AddressCheck } from './OrderParts.jsx';
 
 const SAMPLE_URL = '/samples/sample-cafe24-orders.csv';
@@ -294,7 +294,10 @@ export default function ImportWizard() {
                         {o.orderDate} · 입금자 {o.payerName} <AddressCheck o={{ ...o, source: 'cafe24' }} />
                       </span>
                     </span>
-                    <span className="num" style={{ fontWeight: 800, whiteSpace: 'nowrap' }}>{won(o.totalAmount)}원</span>
+                    <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                      <span className="num" style={{ fontWeight: 800, whiteSpace: 'nowrap' }}>{won(o.totalAmount)}원</span>
+                      <span className="cell-fee">{feeText(o.shippingFee)}</span>
+                    </span>
                   </li>
                 ))}
                 {parsed.ok.length > 5 && <li className="sub small" style={{ padding: '0.75rem 1rem' }}>외 {parsed.ok.length - 5}건</li>}

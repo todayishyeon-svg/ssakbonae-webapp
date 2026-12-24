@@ -116,3 +116,31 @@ describe('카페24 파서 (PRD 7-5)', () => {
     expect(orderProblem({ ...byNo('20261219-0000101'), receiverZip: '1234' })).toContain('우편번호');
   });
 });
+
+describe('카페24 배송비 칸', () => {
+  const head = ['주문번호', '주문자명', '주문자 휴대전화', '수령인', '수령인 휴대전화', '수령인 우편번호', '수령인 주소', '상품명', '수량', '판매가'];
+  const line = (no, extra = []) => [no, '시험', '01000001001', '시험', '01000001001', '06236', '서울 강남구 1', '사과', '2', '10000', ...extra];
+
+  it('배송비 칸이 없으면 0원, 총금액은 상품 합계', () => {
+    const r = [head, line('A1')];
+    const [o] = rowsToOrders(r, autoMap(r[0]), '2026-12-22');
+    expect(o).toMatchObject({ shippingFee: 0, totalAmount: 20000 });
+  });
+
+  it('배송비 칸이 비었으면 0원, 값이 있으면 그 값(쉼표·원 빼고)', () => {
+    const r = [[...head, '배송비'], line('A1', ['']), line('A2', ['4,000원']), line('A3', ['-500'])];
+    const [a, b, c] = rowsToOrders(r, autoMap(r[0]), '2026-12-22');
+    expect(a).toMatchObject({ shippingFee: 0, totalAmount: 20000 });
+    expect(b).toMatchObject({ shippingFee: 4000, totalAmount: 24000 });
+    expect(c.shippingFee).toBe(0);
+    expect('feeSeen' in a).toBe(false);
+  });
+
+  it('같은 주문 여러 줄: 배송비는 한 번만, 첫 줄이 비면 처음 값이 있는 줄', () => {
+    const r = [[...head, '배송료'], line('B1', ['']), line('B1', ['3000']), line('B1', ['3000'])];
+    const [o] = rowsToOrders(r, autoMap(r[0]), '2026-12-22');
+    expect(o.items).toHaveLength(3);
+    expect(o).toMatchObject({ shippingFee: 3000, totalAmount: 63000 });
+  });
+
+});

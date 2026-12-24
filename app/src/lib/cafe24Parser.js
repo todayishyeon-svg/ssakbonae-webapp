@@ -21,7 +21,7 @@ export const CAFE24_ALIASES = {
   option: ['상품옵션', '옵션'],
   qty: ['수량'],
   unitPrice: ['판매가', '상품구매금액', '상품 판매가'],
-  shippingFee: ['배송비'],
+  shippingFee: ['배송비', '배송료', '배송비(원)', '배송비 금액', '주문 배송비', '총 배송비'],
   amount: ['총 결제금액', '결제금액', '실결제금액'],
   deliveryMemo: ['배송메시지', '배송 메시지'],
 };
@@ -113,7 +113,9 @@ const int = (s) => Math.max(0, Math.round(num(s)));
 
 /**
  * 행들을 주문번호로 묶어 주문으로 만든다 (상품 1개당 1줄 → 주문 1건, items 여러 개).
- *  - 상품 금액은 판매가 × 수량. 총 결제금액·배송비는 같은 주문 줄마다 반복되므로 첫 줄 것만 쓴다.
+ *  - 상품 금액은 판매가 × 수량. 총 결제금액·배송비는 같은 주문 줄마다 반복되므로 한 번만 쓴다.
+ *  - 배송비는 배송비 칸 값(쉼표·'원' 빼고 0 이상 정수). 칸이 없거나 모든 줄이 비었으면 0원(무료배송).
+ *    첫 줄이 비고 아래 줄에만 적혀 있으면 처음으로 값이 있는 줄 것을 쓴다.
  *  - totalAmount는 실제로 받은 돈인 총 결제금액(할인·적립금 반영). 칸이 없으면 상품 합계 + 배송비.
  *  - 주소가 한 칸(전체 주소)이면 기본주소에 넣고 상세주소는 "카페24 원본" → 목록에 노란 "주소 확인"
  *  - 입금자명 칸이 없거나 비면 주문자 이름
@@ -154,14 +156,21 @@ export function rowsToOrders(rows, mapping, today) {
         receiverAddressDetail: hasDetail ? detail || '없음' : CAFE24_RAW_DETAIL,
         deliveryMemo: get(r, 'deliveryMemo'),
         items: [],
-        shippingFee: int(get(r, 'shippingFee')),
+        shippingFee: 0,
+        feeSeen: false,
         paidAmount: get(r, 'amount') === '' ? null : int(get(r, 'amount')), // 칸이 비면 null, 0원 결제(적립금 전액)는 0
       };
       byNo.set(no, o);
     }
+    const feeRaw = get(r, 'shippingFee');
+    if (!o.feeSeen && feeRaw !== '') {
+      o.shippingFee = int(feeRaw);
+      o.feeSeen = true;
+    }
     const qty = Math.max(1, Math.round(num(get(r, 'qty'))) || 1);
     o.items.push({ productId: '', name: get(r, 'productName'), spec: get(r, 'option'), price: int(get(r, 'unitPrice')), qty });
   }
+  for (const o of byNo.values()) delete o.feeSeen;
   return [...byNo.values()].map(({ paidAmount, ...o }) => {
     const goods = o.items.reduce((a, x) => a + x.price * x.qty, 0);
     // 판매가 칸이 없고 상품이 하나면 결제금액에서 단가를 거꾸로 구한다
