@@ -72,6 +72,21 @@ export function autoMap(headers, saved = {}) {
   return result;
 }
 
+/**
+ * '가져오지 않기'로 저장돼 있지만 지금 사전으로는 알아볼 수 있는 열 (사전에 별칭을 새로 넣은 뒤 예전 저장값 때문에 빠지는 칸)
+ * → [{ header, field }]. 화면은 ③에서 "칸 다시 맞추기"를 권한다. 일부러 뺀 열일 수도 있어서 저절로 바꾸지는 않는다.
+ */
+export function ignoredKnownColumns(headers, mapping) {
+  const used = new Set(Object.values(mapping).filter((v) => v && v !== IGNORE));
+  const out = [];
+  for (const h of headers) {
+    if (!h || mapping[h] !== IGNORE) continue;
+    const field = Object.keys(CAFE24_ALIASES).find((f) => !used.has(f) && CAFE24_ALIASES[f].some((a) => norm(a) === norm(h)));
+    if (field) out.push({ header: h, field });
+  }
+  return out;
+}
+
 export function missingRequired(mapping) {
   const have = new Set(Object.values(mapping));
   return REQUIRED_FIELDS.filter((f) => !have.has(f));
@@ -115,7 +130,7 @@ const int = (s) => Math.max(0, Math.round(num(s)));
  * 행들을 주문번호로 묶어 주문으로 만든다 (상품 1개당 1줄 → 주문 1건, items 여러 개).
  *  - 상품 금액은 판매가 × 수량. 총 결제금액·배송비는 같은 주문 줄마다 반복되므로 한 번만 쓴다.
  *  - 배송비는 배송비 칸 값(쉼표·'원' 빼고 0 이상 정수). 칸이 없거나 모든 줄이 비었으면 0원(무료배송).
- *    첫 줄이 비고 아래 줄에만 적혀 있으면 처음으로 값이 있는 줄 것을 쓴다.
+ *    첫 줄이 비거나 '-'처럼 숫자가 없고 아래 줄에만 적혀 있으면 처음으로 숫자가 있는 줄 것을 쓴다. 총 결제금액도 같다.
  *  - totalAmount는 실제로 받은 돈인 총 결제금액(할인·적립금 반영). 칸이 없으면 상품 합계 + 배송비.
  *  - 주소가 한 칸(전체 주소)이면 기본주소에 넣고 상세주소는 "카페24 원본" → 목록에 노란 "주소 확인"
  *  - 입금자명 칸이 없거나 비면 주문자 이름
@@ -158,12 +173,15 @@ export function rowsToOrders(rows, mapping, today) {
         items: [],
         shippingFee: 0,
         feeSeen: false,
-        paidAmount: get(r, 'amount') === '' ? null : int(get(r, 'amount')), // 칸이 비면 null, 0원 결제(적립금 전액)는 0
+        paidAmount: null, // 총 결제금액: 처음으로 숫자가 있는 줄 것. 끝까지 없으면 null(상품 합계 + 배송비), 0원 결제(적립금 전액)는 0
       };
       byNo.set(no, o);
     }
+    // 배송비·총 결제금액은 같은 주문 줄마다 반복된다. 숫자가 있는 첫 줄 것만 쓴다('-'·'없음' 같은 빈칸 표시는 건너뜀)
+    const amountRaw = get(r, 'amount');
+    if (o.paidAmount === null && /\d/.test(amountRaw)) o.paidAmount = int(amountRaw);
     const feeRaw = get(r, 'shippingFee');
-    if (!o.feeSeen && feeRaw !== '') {
+    if (!o.feeSeen && /\d/.test(feeRaw)) {
       o.shippingFee = int(feeRaw);
       o.feeSeen = true;
     }

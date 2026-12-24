@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { read, utils } from 'xlsx';
 import { decodeCsv } from './spreadsheet.js';
-import { autoMap, cafe24Date, cafe24Phone, CAFE24_ALIASES, IGNORE, mappingComplete, mappingToSave, missingRequired, orderProblem, rowsToOrders, splitDuplicates } from './cafe24Parser.js';
+import { autoMap, ignoredKnownColumns, cafe24Date, cafe24Phone, CAFE24_ALIASES, IGNORE, mappingComplete, mappingToSave, missingRequired, orderProblem, rowsToOrders, splitDuplicates } from './cafe24Parser.js';
 import { CAFE24_RAW_DETAIL, needsAddressCheck } from './orders.js';
 
 // 화면의 [예시 파일 받기]와 같은 파일 (PRD 7-5 임시 양식, UTF-8 BOM)
@@ -143,4 +143,28 @@ describe('카페24 배송비 칸', () => {
     expect(o).toMatchObject({ shippingFee: 3000, totalAmount: 63000 });
   });
 
+});
+
+describe('카페24 배송비·결제금액 여러 줄, 예전 칸 연결', () => {
+  const head = ['주문번호', '주문자명', '주문자 휴대전화', '수령인', '수령인 휴대전화', '수령인 우편번호', '수령인 주소', '상품명', '수량', '판매가', '배송비', '총 결제금액'];
+  const line = (no, fee, amt) => [no, '시험', '01000001001', '시험', '01000001001', '06236', '서울 강남구 1', '사과', '1', '10000', fee, amt];
+
+  it("첫 줄이 '-'이면 아래 줄의 배송비, 총 결제금액도 처음으로 숫자가 있는 줄", () => {
+    const r = [head, line('C1', '-', ''), line('C1', '4,000', '21,000')];
+    const [o] = rowsToOrders(r, autoMap(r[0]), '2026-12-22');
+    expect(o).toMatchObject({ shippingFee: 4000, totalAmount: 21000 });
+  });
+
+  it("'0'은 숫자라서 0원으로 정해지고, 결제금액 칸이 끝까지 비면 상품 합계 + 배송비", () => {
+    const r = [head, line('C2', '0', ''), line('C2', '3000', '')];
+    const [o] = rowsToOrders(r, autoMap(r[0]), '2026-12-22');
+    expect(o).toMatchObject({ shippingFee: 0, totalAmount: 20000 });
+  });
+
+  it("'가져오지 않기'로 저장된 열이 지금 사전으로 알아볼 수 있으면 알려 준다", () => {
+    const headers = ['주문번호', '배송료', '결제수단'];
+    const m = autoMap(headers, { 배송료: IGNORE, 결제수단: IGNORE });
+    expect(m['배송료']).toBe(IGNORE); // 저절로 바꾸지는 않는다
+    expect(ignoredKnownColumns(headers, m)).toEqual([{ header: '배송료', field: 'shippingFee' }]);
+  });
 });

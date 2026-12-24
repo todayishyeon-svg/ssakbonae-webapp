@@ -10,8 +10,8 @@ import { useData } from '../../data/DataContext.jsx';
 import { useFirestoreAction } from '../../lib/useFirestoreAction.js';
 import { useFeedback } from '../../components/Feedback.jsx';
 import { readSheetRows } from '../../lib/spreadsheet.js';
-import { autoMap, FIELD_LABELS, IGNORE, mappingComplete, mappingToSave, missingRequired, orderProblem, rowsToOrders, splitDuplicates } from '../../lib/cafe24Parser.js';
-import { todayKST, won } from '../../lib/format.js';
+import { autoMap, FIELD_LABELS, IGNORE, ignoredKnownColumns, mappingComplete, mappingToSave, missingRequired, orderProblem, rowsToOrders, splitDuplicates } from '../../lib/cafe24Parser.js';
+import { josa, todayKST, won } from '../../lib/format.js';
 import { feeText, needsAddressCheck, orderSummary } from '../../lib/orders.js';
 import { AddressCheck } from './OrderParts.jsx';
 
@@ -250,7 +250,14 @@ export default function ImportWizard() {
         <div className="stack">
           {skippedMap && (
             <p className="mob-note" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <span>지난번에 맞춘 칸을 그대로 썼어요.</span>
+              <span>
+                지난번에 맞춘 칸을 그대로 썼어요.
+                {ignoredKnownColumns(rows?.[0] || [], mapping).map(({ header, field }) => (
+                  <span key={header} style={{ display: 'block', fontWeight: 700 }}>
+                    ‘{header}’ 칸은 가져오지 않게 저장돼 있어요. {josa(FIELD_LABELS[field], '을/를')} 가져오려면 칸을 다시 맞춰 주세요.
+                  </span>
+                ))}
+              </span>
               <button type="button" className="link" onClick={() => { setSkippedMap(false); setStep(1); }}>
                 칸 다시 맞추기
               </button>
@@ -294,7 +301,7 @@ export default function ImportWizard() {
                         {o.orderDate} · 입금자 {o.payerName} <AddressCheck o={{ ...o, source: 'cafe24' }} />
                       </span>
                     </span>
-                    <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                    <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0 }}>
                       <span className="num" style={{ fontWeight: 800, whiteSpace: 'nowrap' }}>{won(o.totalAmount)}원</span>
                       <span className="cell-fee">{feeText(o.shippingFee)}</span>
                     </span>
