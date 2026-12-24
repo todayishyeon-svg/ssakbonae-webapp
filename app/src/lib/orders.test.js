@@ -63,7 +63,11 @@ describe('배송비', () => {
     expect(feeValue(undefined)).toBe(0);
     expect(feeValue('4,000')).toBe(4000);
     expect(feeValue(3500)).toBe(3500);
-    expect(feeValue('-300')).toBe(300);
+    expect(feeValue('-300')).toBe(0);
+    expect(feeValue(-300)).toBe(0);
+    expect(feeValue('3,500.5')).toBe(3500);
+    expect(feeValue(3500.4)).toBe(3500);
+    expect(feeValue('0')).toBe(0);
   });
   it('0원이면 무료배송, 아니면 배송비 4,000원', () => {
     expect(feeText(0)).toBe('무료배송');

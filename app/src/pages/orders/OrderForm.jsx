@@ -27,7 +27,8 @@ function emptyForm(settings) {
     receiverName: '', receiverPhone: '', receiverZip: '', receiverAddress: '', receiverAddressDetail: '',
     deliveryMemo: '',
     items: [],
-    shippingFee: won(settings.defaultShippingFee ?? 0), // 기본 0원 = 무료배송
+    // 기본 0원 = 무료배송. 칸은 비워 둔다('0' 앞에 커서가 가서 40,000원처럼 잘못 들어가지 않게)
+    shippingFee: settings.defaultShippingFee ? won(settings.defaultShippingFee) : '',
     orderDate: todayKST(),
     payerName: '', payerEdited: false,
     paid: false,
@@ -44,7 +45,7 @@ function fromOrder(o) {
     receiverName: o.receiverName, receiverPhone: phoneFmt(o.receiverPhone), receiverZip: o.receiverZip || '', receiverAddress: o.receiverAddress || '', receiverAddressDetail: o.receiverAddressDetail || '',
     deliveryMemo: o.deliveryMemo || '',
     items: structuredClone(o.items || []),
-    shippingFee: won(o.shippingFee),
+    shippingFee: feeValue(o.shippingFee) ? won(feeValue(o.shippingFee)) : '',
     orderDate: o.orderDate,
     payerName: o.payerName || o.buyerName, payerEdited: !!o.payerName && o.payerName !== o.buyerName,
     paid: !!o.paid,
@@ -353,11 +354,14 @@ function OrderFields({ editing, copyFrom, title }) {
 
   const money = (
     <Section n="4" title="금액 · 입금">
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      {/* 좁은 화면·큰 글씨에서는 한 줄에 하나씩 */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr))', gap: 12, alignItems: 'start' }}>
         <TextField
           label="배송비"
           inputMode="numeric"
           pattern="[0-9,]*"
+          placeholder="0"
+          onFocus={(e) => e.target.select()}
           suffix="원"
           value={f.shippingFee}
           onChange={(v) => up({ shippingFee: moneyInput(v) })}

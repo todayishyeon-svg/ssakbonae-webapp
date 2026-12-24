@@ -5,7 +5,11 @@ export function goodsAmount(items) {
 }
 /** 배송비 칸 값(빈칸·쉼표 포함) → 0 이상 정수. 빈칸은 0 = 무료배송 */
 export function feeValue(v) {
-  return Math.max(0, Number(String(v ?? '').replace(/[^0-9]/g, '')) || 0);
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0;
+  const s = String(v ?? '').replace(/,/g, '').trim();
+  if (s.startsWith('-')) return 0; // 음수는 0원
+  // 소수점 아래는 버린다 ("3500.5" → 3500). 그 밖의 글자는 빼고 숫자만
+  return Number(s.split('.')[0].replace(/[^0-9]/g, '')) || 0;
 }
 
 /** 목록·상세·복제 카드의 배송비 글: 0원이면 "무료배송", 아니면 "배송비 4,000원" */
@@ -15,7 +19,7 @@ export function feeText(fee) {
 }
 
 export function calcTotal(items, shippingFee) {
-  return goodsAmount(items) + (Number(shippingFee) || 0);
+  return goodsAmount(items) + feeValue(shippingFee);
 }
 /** "부사 사과 5kg × 2 외 1" */
 export function orderSummary(o) {

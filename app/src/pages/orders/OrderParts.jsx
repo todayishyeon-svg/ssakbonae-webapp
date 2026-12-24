@@ -7,7 +7,7 @@ import { useFeedback } from '../../components/Feedback.jsx';
 import { useOrderActions } from '../../features/orders/orderActions.js';
 import { DATE_CHIPS, STATUS_TABS } from '../../features/orders/useOrderList.js';
 import { digits, kDate, shortDate, won } from '../../lib/format.js';
-import { courierOptions, feeText, isShipped, needsAddressCheck, orderSummary, payerOf, receiverAddress, sourceLabel } from '../../lib/orders.js';
+import { courierOptions, feeText, feeValue, isShipped, needsAddressCheck, orderSummary, payerOf, receiverAddress, sourceLabel } from '../../lib/orders.js';
 import { phoneFmt } from '../../lib/phone.js';
 import { fillTemplate, telHref } from '../../lib/sms.js';
 import SmsButton from '../../components/SmsButton.jsx';
@@ -257,7 +257,7 @@ export function OrderDetail({ o, onDeleted }) {
         </ul>
         <dl className="kv">
           <dt>배송비</dt>
-          <dd className="num r">{o.shippingFee ? `${won(o.shippingFee)}원` : '무료배송'}</dd>
+          <dd className="num r">{feeValue(o.shippingFee) ? `${won(feeValue(o.shippingFee))}원` : '무료배송'}</dd>
           <dt>입금자명</dt>
           <dd className="r">{payerOf(o)}</dd>
           <dt>주문자 연락처</dt>
